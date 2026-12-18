@@ -36,6 +36,34 @@ export const defaultQueryOptions = {
 } as const;
 
 /**
+ * Issue #1176 — volatility presets for queries that should not use the
+ * standard 30-second window. Realtime data (health, live status) refreshes
+ * quickly, while static configuration can stay fresh for minutes.
+ */
+export const queryVolatilityPresets = {
+  realtime: {
+    ...defaultQueryOptions,
+    staleTime: 10_000,
+    gcTime: 2 * 60_000,
+    refetchInterval: 30_000,
+  },
+  standard: {
+    ...defaultQueryOptions,
+  },
+  static: {
+    ...defaultQueryOptions,
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+  },
+} as const;
+
+export type QueryVolatility = keyof typeof queryVolatilityPresets;
+
+export function getQueryOptionsForVolatility(volatility: QueryVolatility) {
+  return queryVolatilityPresets[volatility];
+}
+
+/**
  * Issue #622 — QueryClient factory. Exported so tests can assert the exact
  * defaultOptions shape without mounting the provider.
  */
