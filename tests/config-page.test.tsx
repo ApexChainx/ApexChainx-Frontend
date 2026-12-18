@@ -90,3 +90,24 @@ describe("SLA config page", () => {
     expect(screen.getByText("200")).toBeInTheDocument();
   });
 });
+
+describe("SLA config page states", () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPut.mockReset();
+  });
+
+  it("shows the empty state when no configurations are returned", async () => {
+    mockGet.mockResolvedValue({ data: {} });
+    renderPage();
+    expect(await screen.findByText("Severity Service Level Agreements")).toBeInTheDocument();
+    expect(screen.getByText("No configurations found.")).toBeInTheDocument();
+  });
+
+  it("shows the error state when loading fails", async () => {
+    mockGet.mockRejectedValue(new Error("Config service unavailable"));
+    renderPage();
+    expect(await screen.findAllByText("Configuration unavailable")).toHaveLength(2);
+    expect(screen.getByText("Config service unavailable")).toBeInTheDocument();
+  });
+});
