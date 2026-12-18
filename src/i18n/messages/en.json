@@ -17,12 +17,15 @@
     "config": "Configuración",
     "webhooks": "Webhooks",
     "bulkImport": "Bulk Import",
-    "language": "Language"
+    "language": "Language",
+    "skipToContent": "Skip to content"
   },
   "navigation": {
     "home": "Home",
     "settings": "Settings",
-    "systemHealth": "System Health"
+    "systemHealth": "System Health",
+    "primary": "Primary",
+    "secondary": "Secondary"
   },
   "auth": {
     "login": "Login",
