@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/hooks/useSession";
 import { useI18n } from "@/i18n/i18n";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/date-time";
 import { ENDPOINTS } from "@/lib/endpoints";
 
 import { useSettingsNotifications } from "./notifications";
@@ -300,7 +301,7 @@ export function AccountProfile() {
             {
               label: "Member since",
               value: sessionUser.created_at
-                ? new Date(sessionUser.created_at).toLocaleDateString()
+                ? formatDate(sessionUser.created_at)
                 : "—",
             },
           ].map(({ label, value }) => (

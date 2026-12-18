@@ -1,0 +1,111 @@
+name: dependency-audit
+
+# Issue #1149 — scheduled and change-triggered dependency vulnerability scan.
+# High/critical advisories fail the workflow so a regression in the dependency
+# graph is visible before release. Triage steps live in
+# docs/dependency-audit-triage.md.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+      - "docs/dependency-audit-triage.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit
+        id: audit
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high --json > audit-report.json 2> audit-error.log
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Summarize audit results
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Dependency audit"
+            echo ""
+            echo "- Trigger: \`${{ github.event_name }}\`"
+            echo "- Triage guide: \`docs/dependency-audit-triage.md\`"
+            echo "- Full report: \`dependency-audit-report\` artifact (JSON)"
+            echo ""
+            if [ -s audit-report.json ]; then
+              node -e '
+                const fs = require("fs");
+                const report = JSON.parse(fs.readFileSync("audit-report.json", "utf8"));
+                const vulns = report.metadata?.vulnerabilities ?? {};
+                const severities = ["critical", "high", "moderate", "low", "info"];
+                console.log("| Severity | Count |");
+                console.log("| --- | --- |");
+                for (const severity of severities) {
+                  console.log(`| ${severity} | ${vulns[severity] ?? 0} |`);
+                }
+                console.log("");
+                console.log(`Total: ${vulns.total ?? 0}`);
+                const advisories = Object.values(report.vulnerabilities ?? {});
+                if (advisories.length > 0) {
+                  console.log("");
+                  console.log("Affected packages:");
+                  for (const advisory of advisories) {
+                    console.log(`- \`${advisory.name}\` (${advisory.severity}) — fix available: ${advisory.fixAvailable === false ? "no" : "yes"}`);
+                  }
+                }
+              '
+            else
+              echo "No audit report was produced. Check the workflow logs."
+              echo ""
+              echo "Workflow log excerpt:"
+              echo '```'
+              tail -n 20 audit-error.log 2>/dev/null || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-report
+          path: |
+            audit-report.json
+            audit-error.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail on high or critical vulnerabilities
+        if: steps.audit.outputs.exit_code != '0'
+        shell: bash
+        run: |
+          echo "npm audit reported high or critical vulnerabilities (exit code ${{ steps.audit.outputs.exit_code }})."
+          echo "Triage guidance: docs/dependency-audit-triage.md"
+          exit 1

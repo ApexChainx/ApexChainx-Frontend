@@ -20,6 +20,7 @@ import {
   type DashboardKpis,
 } from "@/services/dashboardService";
 import { useDashboardMetrics } from "@/features/dashboard/hooks/useDashboardMetrics";
+import { formatDateTime } from "@/lib/date-time";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { DashboardMetrics, TrendPoint } from "@/types/dashboard";
 
@@ -270,9 +271,8 @@ export default function SLADashboardView() {
     );
   }
 
-  const lastUpdated = primary.dataUpdatedAt || kpis.dataUpdatedAt
-    ? new Date(primary.dataUpdatedAt).toLocaleString()
-    : "Not synced yet";
+  const lastUpdatedAt = primary.dataUpdatedAt || kpis.dataUpdatedAt;
+  const lastUpdated = lastUpdatedAt ? formatDateTime(lastUpdatedAt) : "Not synced yet";
   const cmp = compareModeActive && secondary.data ? secondary.data : null;
 
   return (
