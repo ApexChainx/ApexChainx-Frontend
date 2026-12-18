@@ -10,7 +10,7 @@ import KPICard from "@/components/dashboard/KPICard";
 import MetricErrorBoundary from "@/components/dashboard/MetricErrorBoundary";
 import PenaltiesRewardsChart from "@/components/dashboard/PenaltiesRewardsChart";
 import SLATrendChart from "@/components/dashboard/SLATrendChart";
-import { RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
+import { RouteEmptyState, RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
   fetchDashboardKpis,
@@ -274,6 +274,36 @@ export default function SLADashboardView() {
     ? new Date(primary.dataUpdatedAt).toLocaleString()
     : "Not synced yet";
   const cmp = compareModeActive && secondary.data ? secondary.data : null;
+
+  const isFiltered = Boolean(filters.date_from || filters.date_to || filters.severity || filters.site);
+  const hasNoData =
+    metrics != null &&
+    metrics.sla_compliance_percentage === 0 &&
+    metrics.penalties.total === 0 &&
+    metrics.penalties.count === 0 &&
+    metrics.rewards.total === 0 &&
+    metrics.rewards.count === 0 &&
+    metrics.trends.length === 0;
+
+  if (hasNoData) {
+    return (
+      <div className="p-6">
+        <RouteEmptyState
+          title={isFiltered ? "No SLA data for these filters" : "No SLA data yet"}
+          description={
+            isFiltered
+              ? "Try a wider date range, a different severity, or clear the filters to see all available data."
+              : "Create an outage or import historical outages to start seeing SLA compliance, penalties, rewards, and trend charts."
+          }
+          action={
+            isFiltered
+              ? { label: "Clear filters", onClick: () => setFilters({}) }
+              : { label: "Create an outage", onClick: () => router.push("/outages/new") }
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-6">

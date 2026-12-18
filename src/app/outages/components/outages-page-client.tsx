@@ -4,7 +4,8 @@
 import { outageKeys } from "@/features/outages/hooks/useOutageMutations";
 import { logger } from "@/lib/logger";
 import { type SortField, type SortOrder } from "@/lib/urlState";
-import { resolveOutage, updateOutage } from "@/services/outages";
+import { deleteOutage, resolveOutage, updateOutage } from "@/services/outages";
+import { ConfirmActionDialog } from "@/features/confirm/ConfirmActionDialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
@@ -281,6 +282,9 @@ export default function OutagesPageClient({
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // The search term shown in the input (URL-backed when controlled).
   const search = onSearchChange ? searchTerm : localSearch;
@@ -358,8 +362,21 @@ export default function OutagesPageClient({
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
+    if (selectedIds.length === 0) return;
     logger.info("Delete outages requested", { selectedIds });
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await Promise.all(selectedIds.map((id) => deleteOutage(id)));
+      await queryClient.invalidateQueries({ queryKey: outageKeys.lists, exact: false });
+      setSelectedIds([]);
+      setDeleteConfirmOpen(false);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Delete failed. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   function handleExport() {
@@ -526,7 +543,10 @@ export default function OutagesPageClient({
           </button>
 
           <button
-            onClick={handleDelete}
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteConfirmOpen(true);
+            }}
             disabled={!selectedIds.length}
             className="px-4 py-2 bg-red-500 text-white rounded-md disabled:opacity-50"
           >
@@ -608,6 +628,23 @@ export default function OutagesPageClient({
           setError(null);
         }}
         onConfirmAssign={handleBulkAssign}
+      />
+
+      <ConfirmActionDialog
+        open={deleteConfirmOpen}
+        title={`Delete ${selectedIds.length} outage${selectedIds.length === 1 ? "" : "s"}?`}
+        message={
+          deleteError
+            ? `Delete failed: ${deleteError}`
+            : `This permanently deletes the ${selectedIds.length} selected outage${selectedIds.length === 1 ? "" : "s"}. This cannot be undone.`
+        }
+        confirmLabel="Delete"
+        loading={isDeleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => {
+          setDeleteConfirmOpen(false);
+          setDeleteError(null);
+        }}
       />
     </div>
   );

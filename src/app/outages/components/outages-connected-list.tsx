@@ -7,6 +7,7 @@ import { RouteLoadingState } from "@/components/ui/route-state";
 import { useOutages } from "@/features/outages/hooks/useOutages";
 import { getSiteDisplayTitle } from "@/lib/site-display";
 import OutagesPageClient from "./outages-page-client";
+import SavedFiltersBar from "./saved-filters-bar";
 
 /**
  * Display shape the list UI renders. The API model names these fields
@@ -73,14 +74,21 @@ export default function OutagesConnectedList() {
   }
 
   return (
-    <OutagesPageClient
-      data={items}
-      isFetching={isFetching}
-      searchTerm={rawSearch}
-      debouncedSearch={debouncedSearch}
-      sort={{ field: state.sort_field ?? "detected_at", order: state.sort_order }}
-      onSortChange={actions.setSort}
-      onSearchChange={actions.setSearch}
-    />
+    <div>
+      <SavedFiltersBar
+        severity={state.severity}
+        status={state.status}
+        onApply={actions.setFilterPreset}
+      />
+      <OutagesPageClient
+        data={items}
+        isFetching={isFetching}
+        searchTerm={rawSearch}
+        debouncedSearch={debouncedSearch}
+        sort={{ field: state.sort_field ?? "detected_at", order: state.sort_order }}
+        onSortChange={actions.setSort}
+        onSearchChange={actions.setSearch}
+      />
+    </div>
   );
 }
