@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/empty-state";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export type TableDensity = "default" | "compact" | "comfortable";
@@ -108,16 +109,15 @@ function TableSkeleton({ columns, density }: { columns: number; density: TableDe
 }
 
 // ─── Empty State ─────────────────────────────────────────────────────────────
-function EmptyState({ colSpan, message }: { colSpan: number; message: string }) {
+function TableEmptyState({ colSpan, message }: { colSpan: number; message: string }) {
   return (
     <TableRow>
-      <TableCell colSpan={colSpan} className="h-48 text-center">
-        <div className="flex flex-col items-center justify-center gap-2 text-slate-600">
-          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          <p className="text-sm font-medium">{message}</p>
-        </div>
+      <TableCell colSpan={colSpan} className="h-48 p-0 text-center">
+        <EmptyState
+          title={message}
+          headingLevel={3}
+          className="h-full border-0 bg-transparent"
+        />
       </TableCell>
     </TableRow>
   );
@@ -676,7 +676,7 @@ export function DataTable<TData, TValue>({
                 {loading ? (
                   <TableSkeleton columns={colSpan} density={density} />
                 ) : rows.length === 0 ? (
-                  <EmptyState colSpan={colSpan} message={emptyMessage} />
+                  <TableEmptyState colSpan={colSpan} message={emptyMessage} />
                 ) : (
                   rows.map((row, index) => {
                     const isFocused = focusedIndex === index;

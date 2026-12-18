@@ -37,6 +37,16 @@ describe("RouteLoadingState", () => {
     expect(screen.getByRole("log")).toHaveTextContent("Loading outages");
     expect(screen.getByRole("log")).toHaveAttribute("aria-live", "polite");
   });
+
+  it("renders a busy skeleton layout for the requested variant", () => {
+    const { container } = render(
+      <RouteLoadingState title="Loading outages" description="…" variant="table" />,
+    );
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).toHaveAttribute("data-variant", "table");
+    expect(busy?.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
+  });
 });
 
 describe("RouteEmptyState", () => {

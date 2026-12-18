@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/ui/empty-state";
 import { flagDispute, getDisputes, resolveDispute } from "@/services/sla";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { DisputeStatus, SLADispute } from "@/types/sla";
@@ -296,16 +297,11 @@ export function SLADisputesPanel({
 
         {/* Empty state */}
         {!isLoading && !isError && disputes.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center">
-            <p className="text-sm font-medium text-slate-700">
-              No disputes found
-            </p>
-
-            <p className="mt-1 text-xs text-slate-600">
-              There are currently no disputes matching this
-              filter.
-            </p>
-          </div>
+          <EmptyState
+            variant="no-results"
+            title="No disputes found"
+            description="There are currently no disputes matching this filter."
+          />
         ) : null}
 
         {/* Disputes */}

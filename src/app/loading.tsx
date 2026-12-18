@@ -6,6 +6,7 @@ export default function Loading() {
     <RouteLoadingState
       title="Loading workspace"
       description="Preparing the latest dashboard and workflow data for you."
+      variant="cards"
     />
   );
 }

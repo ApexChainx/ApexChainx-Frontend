@@ -17,6 +17,7 @@ import WebhookSettings from "@/components/settings/webhook-settings";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { Webhook, WebhookDelivery } from "@/types/webhook";
 import { ConfirmDialog } from "@/components/payments/ConfirmDialog";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const AVAILABLE_EVENTS = ["outage.created", "outage.resolved", "payment.processed", "sla.breached"];
 
@@ -264,7 +265,10 @@ export default function WebhooksPage() {
       {isLoading ? (
         <p className="text-sm text-gray-400">Loading webhooks…</p>
       ) : webhooks.length === 0 ? (
-        <p className="text-sm text-gray-400">No webhooks configured yet.</p>
+        <EmptyState
+          title="No webhooks configured yet."
+          description="Create your first webhook to start receiving event notifications."
+        />
       ) : (
         <div className="space-y-3">
           {webhooks.map((wh) => (
@@ -371,11 +375,17 @@ export default function WebhooksPage() {
                   {deliveriesLoading ? (
                     <p className="text-xs text-gray-400">Loading…</p>
                   ) : filteredDeliveries.length === 0 ? (
-                    <p className="text-xs text-gray-400" data-testid="deliveries-empty">
-                      {deliveries.length > 0 && deliveryFilter !== "all"
-                        ? `No ${deliveryFilter} deliveries.`
-                        : "No deliveries yet."}
-                    </p>
+                    <EmptyState
+                      testId="deliveries-empty"
+                      variant={deliveries.length > 0 && deliveryFilter !== "all" ? "no-results" : "empty"}
+                      headingLevel={4}
+                      className="p-4 text-xs"
+                      title={
+                        deliveries.length > 0 && deliveryFilter !== "all"
+                          ? `No ${deliveryFilter} deliveries.`
+                          : "No deliveries yet."
+                      }
+                    />
                   ) : (
                     <>
                       <div className="space-y-2">

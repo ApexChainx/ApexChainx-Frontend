@@ -444,3 +444,33 @@ describe("Sidebar error boundary (#827)", () => {
     );
   });
 });
+
+describe("Sidebar mobile focus management (#1166)", () => {
+  it("moves focus into the drawer and restores it to the toggle after Escape", async () => {
+    setViewport(false);
+    render(<Sidebar />);
+
+    const toggle = screen.getByTestId("sidebar-toggle");
+    await userEvent.click(toggle);
+
+    expect(screen.getByRole("button", { name: "sidebar.close" })).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByTestId("sidebar")).toHaveAttribute("data-state", "closed");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("wraps Tab focus inside the open drawer", async () => {
+    setViewport(false);
+    render(<Sidebar />);
+
+    await userEvent.click(screen.getByTestId("sidebar-toggle"));
+    const drawer = screen.getByTestId("sidebar");
+
+    expect(screen.getByRole("button", { name: "sidebar.close" })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+
+    expect(drawer.contains(document.activeElement)).toBe(true);
+  });
+});

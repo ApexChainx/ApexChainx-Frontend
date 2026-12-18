@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useSlaConfig, useUpdateSlaConfig, type EditableConfig } from "@/hooks/useSlaConfig";
 
 type Severity = EditableConfig["severity"];
@@ -152,9 +153,11 @@ export default function SlaConfigPage() {
               </tbody>
             </table>
             {configs.length === 0 ? (
-              <div className="p-6 text-center italic text-muted-foreground">
-                No configurations found.
-              </div>
+              <EmptyState
+                title="No configurations found."
+                description="SLA severity thresholds will appear here once they are configured."
+                className="border-0 bg-transparent"
+              />
             ) : null}
           </div>
         </CardContent>
