@@ -1,6 +1,6 @@
 name: bundle-budget
 
-# Issue #633 — guards the per-route code splitting. `scripts/check-bundle-budget.mjs`
+# Issue #633 - guards the per-route code splitting. `scripts/check-bundle-budget.mjs`
 # measures each App Router entry's first-load JS from the build manifest and
 # fails when a route grows by more than `tolerancePercent` (10%) over the sizes
 # recorded in bundle-budget.json.
@@ -19,6 +19,12 @@ jobs:
   budget:
     name: Per-route JS budget
     runs-on: ubuntu-latest
+    env:
+      # Required public configuration enforced by src/lib/config/env.ts during
+      # a production build; non-secret CI defaults.
+      NEXT_PUBLIC_API_BASE_URL: "/api/v1"
+      NEXT_PUBLIC_APP_URL: "https://app.apexchain.com"
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

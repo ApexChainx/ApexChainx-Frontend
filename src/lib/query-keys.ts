@@ -37,7 +37,18 @@ export const slaEventKeys = {
     ["sla-events", "dashboard", filters] as const,
 
   /**
-   * Dashboard analytics for the comparison window (issue #623 — replaces the
+   * Params-independent dashboard prefixes. Invalidation must use these roots
+   * rather than `dashboard()` / `dashboardTrends()` etc., because the latter
+   * append an `undefined` filters segment that fails to prefix-match real
+   * filter variants (same trap as `outages.lists`).
+   */
+  dashboardAll: ["sla-events", "dashboard"] as const,
+  dashboardCompareAll: ["sla-events", "dashboard-compare"] as const,
+  dashboardKpisAll: ["sla-events", "dashboard-kpis"] as const,
+  dashboardTrendsAll: ["sla-events", "dashboard-trends"] as const,
+
+  /**
+   * Dashboard analytics for the comparison window (issue #623 - replaces the
    * literal ["dashboard-metrics-compare", filters] key so the compare view
    * participates in shared invalidation).
    */
@@ -45,14 +56,14 @@ export const slaEventKeys = {
     ["sla-events", "dashboard-compare", filters] as const,
 
   /**
-   * Issue #606 — the dashboard renders as independent widgets, so the KPI
+   * Issue #606 - the dashboard renders as independent widgets, so the KPI
    * tiles and the trend charts own separate keys. Retrying one widget
    * refetches only its own request instead of re-running the whole page.
    */
   dashboardKpis: (filters?: object) =>
     ["sla-events", "dashboard-kpis", filters] as const,
 
-  /** Issue #606 — trend-chart widget key; see `dashboardKpis`. */
+  /** Issue #606 - trend-chart widget key; see `dashboardKpis`. */
   dashboardTrends: (filters?: object) =>
     ["sla-events", "dashboard-trends", filters] as const,
 
@@ -85,6 +96,7 @@ export const slaEventKeys = {
   /** Payments */
   payments: {
     all: ["sla-events", "payments"] as const,
+    lists: ["sla-events", "payments", "list"] as const,
     list: (filters?: Record<string, unknown>) =>
       ["sla-events", "payments", "list", filters] as const,
     detail: (id: string) => ["sla-events", "payments", id] as const,

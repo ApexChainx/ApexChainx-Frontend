@@ -130,7 +130,7 @@ export default function WebhooksPage() {
     },
     onSuccess: () => {
       setRetryingId(null);
-      qc.invalidateQueries({ queryKey: slaEventKeys.webhooks.deliveries(selectedWebhook?.id ?? "") });
+      qc.invalidateQueries({ queryKey: slaEventKeys.webhooks.all });
     },
     onError: (err: Error) => {
       setRetryingId(null);
