@@ -82,12 +82,15 @@ Active App Router routes live under `src/app`:
 | `/outages/new` | Create new outage with validation |
 | `/outages/[id]` | Outage details, timeline, resolution, and editing |
 | `/payments` | Payment history and transaction tracking |
+| `/payments/retry-queue` | Retry queue for failed payments |
 | `/config` | SLA configuration management |
 | `/setting` | User and application settings |
 | `/webhooks` | Webhook configuration and event management |
-| `/bulk-import` | Bulk outage import with dry-run and history |
+| `/bulk-import` | Bulk outage import with dry-run support |
+| `/bulk-import/history` | Bulk outage import history |
 | `/login` | User authentication |
 | `/register` | New user registration |
+| `/logic` | Login form in the `(auth)` route group that preserves a redirect target from the query string |
 
 ### Architecture & State Management
 
