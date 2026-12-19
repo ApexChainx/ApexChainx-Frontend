@@ -6,7 +6,9 @@
  * used by timeline panels (e.g. `IncidentTimelinePanel`), but usable on its
  * own wherever a single chronological event needs to be shown.
  */
+import { formatDateTime } from "@/lib/date-time";
 import type { TimelineCategory, TimelineEvent } from "../types/timeline";
+import { sanitizeText } from "../utils/sanitize";
 
 export interface TimelineItemProps {
   event: TimelineEvent;
@@ -44,8 +46,7 @@ const CATEGORY_LABEL: Record<TimelineCategory, string> = {
 };
 
 function formatTimestamp(timestamp: string): string {
-  const parsed = Date.parse(timestamp);
-  return Number.isNaN(parsed) ? timestamp : new Date(parsed).toLocaleString();
+  return formatDateTime(timestamp, { fallback: timestamp });
 }
 
 export function TimelineItem({ event, as = "li", className = "" }: TimelineItemProps) {
@@ -67,16 +68,20 @@ export function TimelineItem({ event, as = "li", className = "" }: TimelineItemP
           <time dateTime={event.timestamp}>{formatTimestamp(event.timestamp)}</time>
         </p>
         <p className="font-medium text-gray-900 dark:text-gray-100">
-          {event.title}
+          {sanitizeText(event.title)}
           {event.label ? (
-            <span className="ml-2 rounded border px-1 text-xs font-normal">{event.label}</span>
+            <span className="ml-2 rounded border px-1 text-xs font-normal">
+              {sanitizeText(event.label)}
+            </span>
           ) : null}
         </p>
         {event.description ? (
-          <p className="text-sm text-gray-700 dark:text-gray-300">{event.description}</p>
+          <p className="text-sm text-gray-700 dark:text-gray-300">
+            {sanitizeText(event.description, { preserveLineBreaks: true })}
+          </p>
         ) : null}
         {event.actor ? (
-          <p className="text-xs opacity-70">By {event.actor.label}</p>
+          <p className="text-xs opacity-70">By {sanitizeText(event.actor.label)}</p>
         ) : null}
       </div>
     </Tag>

@@ -1,4 +1,6 @@
 /** ApexChain Network Operations Intelligence Platform */
+import { formatDateTime } from "@/lib/date-time";
+import { sanitizeText } from "../utils/sanitize";
 
 /** Local minimal note shape (no shared root-cause type exists yet). */
 export interface RootCauseNote {
@@ -48,13 +50,13 @@ export function RootCauseNotesPanel({
               <ul className="space-y-2">
                 {group.map((note) => (
                   <li key={note.id} className="text-sm">
-                    <p className="whitespace-pre-wrap">{note.body}</p>
+                    <p className="whitespace-pre-wrap">
+                      {sanitizeText(note.body, { preserveLineBreaks: true })}
+                    </p>
                     <p className="text-xs opacity-70">
-                      {note.author ? `${note.author} - ` : ""}
+                      {note.author ? `${sanitizeText(note.author)} - ` : ""}
                       <time dateTime={note.createdAt}>
-                        {Number.isNaN(Date.parse(note.createdAt))
-                          ? note.createdAt
-                          : new Date(note.createdAt).toLocaleString()}
+                        {formatDateTime(note.createdAt, { fallback: note.createdAt })}
                       </time>
                     </p>
                   </li>

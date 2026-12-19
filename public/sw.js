@@ -55,9 +55,11 @@ const MAX_STATIC_ENTRIES = 50;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then(() => notifyClientsOfUpdate())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -206,12 +208,6 @@ async function cleanupOldEntries() {
   }
 }
 
-// Notify on new SW installation
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
-  self.skipWaiting();
-  // Notify after install that update is available
-  event.waitUntil(notifyClientsOfUpdate());
-});
+// The install handler above caches the new shell and notifies open clients.
+// The worker activates only after a client sends SKIP_WAITING, so open pages
+// are not switched to a new shell until the page reloads safely.
