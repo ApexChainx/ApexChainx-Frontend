@@ -23,14 +23,12 @@ import { logger } from "@/lib/logger";
 import { checkLogoutRateLimit } from "@/lib/logout-rate-limit";
 import { resetPreferences } from "@/lib/preferences";
 import { clearSessionSnapshot } from "@/lib/session-snapshot";
-
-/**
- * localStorage flag recording that this browser has successfully
- * authenticated at least once. Unlike `wasAuthenticatedRef` it survives hard
- * refreshes, so a first-visit bootstrap failure is never mistaken for a real
- * logout (and never triggers a premature logout broadcast to other tabs).
- */
-const SESSION_FLAG_KEY = "noc_session_seen";
+import {
+    clearSessionStorage,
+    hasSessionFlag,
+    markSessionSeen,
+    sweepLegacyTokenStorage,
+} from "@/lib/session-storage";
 
 /** Bootstrap retry policy for transient (non-auth) failures. */
 const MAX_BOOTSTRAP_ATTEMPTS = 3;
@@ -107,45 +105,6 @@ function isBrowser() {
   return typeof window !== "undefined";
 }
 
-function getSessionFlagKey(userId: string): string {
-  return `${SESSION_FLAG_KEY}:${encodeURIComponent(userId)}`;
-}
-
-function hasSessionFlag(): boolean {
-  if (!isBrowser()) return false;
-  try {
-    if (window.localStorage.getItem(SESSION_FLAG_KEY) === "1") return true;
-    return Object.keys(window.localStorage).some((key) =>
-      key.startsWith(`${SESSION_FLAG_KEY}:`),
-    );
-  } catch {
-    return false;
-  }
-}
-
-function setSessionFlag(userId: string): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(getSessionFlagKey(userId), "1");
-  } catch {
-    // Storage may be unavailable (e.g. private browsing) — non-fatal.
-  }
-}
-
-function clearSessionFlag(): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.removeItem(SESSION_FLAG_KEY);
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith(`${SESSION_FLAG_KEY}:`)) {
-        window.localStorage.removeItem(key);
-      }
-    }
-  } catch {
-    // Storage may be unavailable (e.g. private browsing) — non-fatal.
-  }
-}
-
 export function SessionProvider({
   children,
 }: {
@@ -196,7 +155,9 @@ export function SessionProvider({
     (sessionUser: SessionUser | null) => {
       wasAuthenticatedRef.current = true;
       if (sessionUser) {
-        setSessionFlag(sessionUser.id);
+        // Issue #1164 — persist only the non-sensitive "session seen" marker;
+        // tokens stay in memory and user ids never enter Web Storage keys.
+        markSessionSeen();
         userRef.current = sessionUser;
       } else {
         userRef.current = null;
@@ -235,7 +196,9 @@ export function SessionProvider({
     setBootstrapNotice(null);
     setBootstrapTerminal(false);
     broadcastLogout();
-    clearSessionFlag();
+    // Issue #1164 — clear the session marker and sweep any legacy token
+    // entries from localStorage/sessionStorage without touching preferences.
+    clearSessionStorage();
 
     // Issue #413 — resetPreferences previously had zero callers, so a
     // signed-out user's in-memory preferences, the
@@ -557,6 +520,11 @@ export function SessionProvider({
     }
 
     async function bootstrapSession() {
+      // Issue #1164 — remove any legacy Web Storage token entries left by
+      // older releases before probing the cookie-backed session. Tokens are
+      // memory-only; Web Storage holds at most the non-sensitive seen marker.
+      sweepLegacyTokenStorage();
+
       const hasReadableToken = !!getAccessToken();
       const sessionSeen = hasSessionFlag();
 
@@ -667,6 +635,8 @@ export function SessionProvider({
       refreshToken: string,
       sessionUser: SessionUser
     ) => {
+      // Issue #1164 — setTokens() stores credentials in memory only; the
+      // authenticated state below persists just the non-sensitive seen flag.
       setTokens(accessToken, refreshToken);
 
       setAuthenticated(sessionUser);

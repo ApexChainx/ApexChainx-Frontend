@@ -1,0 +1,10 @@
+.next
+node_modules
+out
+build
+coverage
+test-results
+playwright-report
+package-lock.json
+src/types/api.generated.ts
+public

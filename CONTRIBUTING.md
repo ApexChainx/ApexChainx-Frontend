@@ -30,8 +30,8 @@ There are many ways to contribute to ApexChain:
 ### Prerequisites
 
 **For Frontend (apexchainx-frontend):**
-- Node.js 18.x or higher
-- npm or yarn
+- Node.js 20.9+ (use `nvm use` to read `.nvmrc`)
+- npm 9+
 - Git
 - Freighter wallet (for Stellar features)
 
@@ -66,6 +66,7 @@ There are many ways to contribute to ApexChain:
 **Frontend:**
 ```bash
 cd ApexChainx-Frontend
+nvm use # uses the Node version pinned in .nvmrc (20.x)
 npm install
 cp .env.example .env.local
 # Edit .env.local with your config
@@ -131,10 +132,18 @@ For significant architectural decisions, add or update an ADR in `docs/adr/`. Us
 
 **Frontend:**
 ```bash
+npm run format:check
 npm run test
 npm run lint
-npm run type-check
+npm run typecheck
 ```
+
+Formatting standard (Issue #1151): two-space indentation, LF line endings,
+UTF-8, no trailing whitespace outside Markdown, and a single final newline.
+`npm run format` normalizes changed/untracked files; pass `-- --all` to format
+the whole repository, or `-- <paths...>` to target specific files. The command
+uses local Prettier when installed (matching `.prettierrc.json`) and otherwise
+runs a zero-dependency fallback in `scripts/format.mjs`.
 
 **Backend:**
 ```bash
@@ -205,6 +214,8 @@ Then open a pull request on GitHub with:
 - Use **shadcn/ui** components when available
 - **Extract reusable logic** into custom hooks
 - **PropTypes or TypeScript interfaces** for all components
+- **Formatting:** run `npm run format` before committing and verify with
+  `npm run format:check` (see the formatting standard in the testing section)
 
 ### Modifying Services
 
