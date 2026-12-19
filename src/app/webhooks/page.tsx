@@ -3,6 +3,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import { useMemo, useState } from "react";
+import { formatDateTime } from "@/lib/date-time";
 import { validateUrl } from "@/lib/validate-url";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -405,7 +406,7 @@ export default function WebhooksPage() {
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-gray-400">
-                                {new Date(d.created_at).toLocaleString()}
+                                {formatDateTime(d.created_at)}
                               </span>
                               {d.status === "failed" && (
                                 <button

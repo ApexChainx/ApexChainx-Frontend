@@ -1,4 +1,6 @@
 /** ApexChain Network Operations Intelligence Platform */
+import { formatDateTime } from "@/lib/date-time";
+import { sanitizeText } from "../utils/sanitize";
 
 export type DisputeStatus = "open" | "under_review" | "resolved" | "rejected";
 
@@ -49,25 +51,23 @@ export function DisputeSummaryCard({
           <dt className="text-xs opacity-70">Status</dt>
           <dd>{STATUS_LABELS[dispute.status]}</dd>
           <dt className="text-xs opacity-70">Reason</dt>
-          <dd>{dispute.reason}</dd>
+          <dd>{sanitizeText(dispute.reason, { preserveLineBreaks: true })}</dd>
           <dt className="text-xs opacity-70">Opened</dt>
           <dd>
             <time dateTime={dispute.openedAt}>
-              {Number.isNaN(Date.parse(dispute.openedAt))
-                ? dispute.openedAt
-                : new Date(dispute.openedAt).toLocaleString()}
+              {formatDateTime(dispute.openedAt, { fallback: dispute.openedAt })}
             </time>
           </dd>
           {dispute.outageId ? (
             <>
               <dt className="text-xs opacity-70">Outage</dt>
-              <dd>{dispute.outageId}</dd>
+              <dd>{sanitizeText(dispute.outageId)}</dd>
             </>
           ) : null}
           {dispute.amountLabel ? (
             <>
               <dt className="text-xs opacity-70">Amount</dt>
-              <dd>{dispute.amountLabel}</dd>
+              <dd>{sanitizeText(dispute.amountLabel)}</dd>
             </>
           ) : null}
         </dl>

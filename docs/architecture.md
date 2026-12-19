@@ -6,6 +6,7 @@ This document contains architectural diagrams that visualize ApexChain's compone
 
 ## Table of Contents
 - [Frontend Component Tree](#frontend-component-tree)
+- [App Router Shell and Providers](#app-router-shell-and-providers)
 - [Auth/Refresh Flow](#authrefresh-flow)
 - [Session Event Delivery](#session-event-delivery)
 - [Outage Resolve Flow with SLA + Stellar Payment](#outage-resolve-flow-with-sla--stellar-payment)
@@ -58,6 +59,51 @@ graph TD
     X[API Services<br>paymentService, outages, sla, webhookService] --> Y[API Layer<br>axios, circuit breaker, token refresh]
     Y --> Z[Backend API]
 ```
+
+---
+
+## App Router Shell and Providers
+
+The root layout (`src/app/layout.tsx`) is a Server Component that wraps every
+route in the shared client shell. The provider and shell order is:
+
+```mermaid
+graph TD
+    A[RootLayout] --> B[ReactQueryProvider]
+    B --> C[SessionProvider]
+    C --> D[ToastProvider]
+    D --> E[I18nProvider]
+    E --> F[RouteGuard]
+    F --> G[Navigation + Skip link]
+    F --> H[SidebarErrorBoundary → Sidebar]
+    F --> I["main#main-content → route children"]
+    F --> J[FooterErrorBoundary → Footer]
+    F --> K[DeferredCommandPalette + DeferredOnboardingTour]
+    F --> L[OfflineBanner]
+```
+
+- `ReactQueryProvider` (`src/providers/react-query.tsx`) creates the shared
+  TanStack Query client used by route and feature hooks.
+- `SessionProvider` (`src/providers/session.tsx`) owns authentication state,
+  session restoration, and expiry/logout handling.
+- `ToastProvider` (`src/components/ui/toast.tsx`) and `I18nProvider`
+  (`src/i18n/i18n.tsx`) supply the shared toast and locale contexts.
+- `RouteGuard` (`src/components/RouteGuard.tsx`) wraps the shell so protected
+  routes redirect unauthenticated users before page content renders.
+- `Sidebar` and `Footer` each render inside their own error boundary, so a
+  failure in the navigation chrome does not unmount the active route.
+- `DeferredCommandPalette` and `DeferredOnboardingTour` are loaded on demand
+  through `next/dynamic` (`src/components/shell/deferred-overlays.tsx`) so they
+  stay out of the first-load bundle.
+- `OfflineBanner` observes browser connectivity and queued mutations at the
+  shell level.
+
+Active App Router pages live under `src/app`: `/`, `/outages`, `/outages/new`,
+`/outages/[id]`, `/payments`, `/payments/retry-queue`, `/config`, `/setting`,
+`/webhooks`, `/bulk-import`, `/bulk-import/history`, `/login`, `/register`, and
+`/logic` (inside the `(auth)` route group). The manifest route
+(`src/app/manifest.ts`) resolves localized metadata from the same
+`preferred-locale` cookie used by the layout.
 
 ---
 

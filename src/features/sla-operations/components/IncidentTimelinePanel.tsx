@@ -1,5 +1,7 @@
 /** ApexChain Network Operations Intelligence Platform */
+import { formatDateTime } from "@/lib/date-time";
 import type { TimelineEvent } from "../types/timeline";
+import { sanitizeText } from "../utils/sanitize";
 
 export interface IncidentTimelinePanelProps {
   events: TimelineEvent[];
@@ -33,19 +35,21 @@ export function IncidentTimelinePanel({
           {sorted.map((event) => (
             <li key={event.id} className="border-l-2 pl-3">
               <time dateTime={event.timestamp} className="text-xs opacity-70">
-                {Number.isNaN(Date.parse(event.timestamp))
-                  ? event.timestamp
-                  : new Date(event.timestamp).toLocaleString()}
+                {formatDateTime(event.timestamp, { fallback: event.timestamp })}
               </time>
               <p className="font-medium">
-                {event.title}
+                {sanitizeText(event.title)}
                 {event.label ? (
-                  <span className="ml-2 rounded border px-1 text-xs">{event.label}</span>
+                  <span className="ml-2 rounded border px-1 text-xs">
+                    {sanitizeText(event.label)}
+                  </span>
                 ) : null}
               </p>
-              {event.description ? <p className="text-sm">{event.description}</p> : null}
+              {event.description ? (
+                <p className="text-sm">{sanitizeText(event.description, { preserveLineBreaks: true })}</p>
+              ) : null}
               {event.actor ? (
-                <p className="text-xs opacity-70">By {event.actor.label}</p>
+                <p className="text-xs opacity-70">By {sanitizeText(event.actor.label)}</p>
               ) : null}
             </li>
           ))}

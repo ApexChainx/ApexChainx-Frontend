@@ -22,6 +22,7 @@ import {
 import { ToastProvider } from "@/components/ui/toast";
 import { I18nProvider } from "@/i18n/i18n";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";
+import { WebVitalsReporter } from "@/components/performance/web-vitals";
 import { env } from "@/lib/config/env";
 import "@/lib/register-sw";
 import { ReactQueryProvider } from "@/providers/react-query";
@@ -181,6 +182,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         >
           Skip to content
         </a>
+        <WebVitalsReporter />
         <ReactQueryProvider>
           <SessionProvider>
             <ToastProvider>

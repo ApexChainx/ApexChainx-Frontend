@@ -77,6 +77,7 @@ export interface OutagesTableActions {
   setPageSize: (nextPageSize: number) => void;
   setSeverity: (nextSeverity?: string) => void;
   setStatus: (nextStatus?: string) => void;
+  setFilterPreset: (preset: { severity?: string | undefined; status?: string | undefined }) => void;
   setSearch: (nextSearch?: string) => void;
   setSort: (field: SortField, order: SortOrder) => void;
   clearSort: () => void;
@@ -144,6 +145,8 @@ export function useOutagesTableState(): {
       setSeverity: (nextSeverity) =>
         navigate({ severity: nextSeverity, page: "1" }),
       setStatus: (nextStatus) => navigate({ status: nextStatus, page: "1" }),
+      setFilterPreset: (preset) =>
+        navigate({ severity: preset.severity, status: preset.status, page: "1" }),
       // FE-058
       setSearch: (nextSearch) =>
         navigate({ search: nextSearch || undefined, page: "1" }, "replace"),

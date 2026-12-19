@@ -1,6 +1,8 @@
 # 0006: Store JWT Tokens in localStorage (Deprecated Path)
 
 - **Status:** deprecated
+- **Superseded by:** in-memory tokens + httpOnly session cookies; see
+  [docs/session-storage.md](../session-storage.md) (Issue #1164)
 - **Date:** 2026-07-24
 - **Deciders:** ApexChain team
 
