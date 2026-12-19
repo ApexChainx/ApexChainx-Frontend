@@ -2,6 +2,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import { outageKeys } from "@/features/outages/hooks/useOutageMutations";
+import { formatDateTime } from "@/lib/date-time";
 import { logger } from "@/lib/logger";
 import { type SortField, type SortOrder } from "@/lib/urlState";
 import { deleteOutage, resolveOutage, updateOutage } from "@/services/outages";
@@ -590,7 +591,7 @@ export default function OutagesPageClient({
               <h3 className="font-medium text-slate-900 dark:text-white">{item.title}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {new Date(item.createdAt).toLocaleString()}
+                  {formatDateTime(item.createdAt)}
                 </p>
                 {item.assigned_to && (
                   <span className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded">

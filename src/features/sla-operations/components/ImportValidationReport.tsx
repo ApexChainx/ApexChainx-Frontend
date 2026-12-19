@@ -1,6 +1,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 import type { ReactElement } from "react";
 import type { BulkImportPreview } from "../types/bulk-import-preview";
+import { sanitizeText } from "../utils/sanitize";
 
 export interface ImportValidationReportProps {
   preview: BulkImportPreview | null;
@@ -33,7 +34,7 @@ export function ImportValidationReport({
         <p className="mt-3 text-sm">No import rows to validate.</p>
       ) : (
         <>
-          <p className="mt-1 text-xs break-all">{preview.fileName}</p>
+          <p className="mt-1 text-xs break-all">{sanitizeText(preview.fileName)}</p>
           <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div><dt className="text-xs">Total rows</dt><dd className="text-lg font-semibold">{preview.summary.totalRows}</dd></div>
             <div><dt className="text-xs">Valid</dt><dd className="text-lg font-semibold">{preview.summary.validRows}</dd></div>
@@ -44,7 +45,11 @@ export function ImportValidationReport({
             <ul className="mt-3 space-y-1 text-sm">
               {failing.map((r) => (
                 <li key={r.rowNumber}>
-                  Row {r.rowNumber}: {r.issues.filter((i) => i.severity === "error").map((i) => `${i.field} - ${i.message}`).join("; ")}
+                  Row {r.rowNumber}:{" "}
+                  {r.issues
+                    .filter((i) => i.severity === "error")
+                    .map((i) => `${sanitizeText(i.field)} - ${sanitizeText(i.message)}`)
+                    .join("; ")}
                 </li>
               ))}
             </ul>
