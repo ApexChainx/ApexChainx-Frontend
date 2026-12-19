@@ -2,9 +2,11 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import Link from "next/link";
-import { useRef, useState, useCallback, useId } from "react";
+import { useContext, useRef, useState, useCallback, useId } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 
 import { bulkImportOutages } from "@/services/bulkImportService";
+import { invalidateBulkImportRelatedCaches } from "@/lib/cache-invalidation";
 import type {
   BulkImportProgress,
   BulkImportResult,
@@ -401,6 +403,7 @@ function ValidationList({ errors }: { errors: ImportValidationError[] }) {
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 export default function BulkImportView() {
+  const queryClient = useContext(QueryClientContext);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
@@ -529,6 +532,10 @@ export default function BulkImportView() {
       setStatus("success");
       setProgress(null);
 
+      if (queryClient) {
+        void invalidateBulkImportRelatedCaches(queryClient);
+      }
+
       if (inputRef.current) inputRef.current.value = "";
     } catch (err: unknown) {
       const errName = (err as { name?: string }).name;
@@ -554,7 +561,7 @@ export default function BulkImportView() {
     } finally {
       abortRef.current = null;
     }
-  }, [file, preview]);
+  }, [file, preview, queryClient]);
 
   const handleCancel = useCallback(() => {
     abortRef.current?.abort();

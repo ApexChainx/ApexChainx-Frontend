@@ -13,10 +13,10 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/toast";
 import { ResolveOutageModal } from "@/features/outages/components/ResolveOutageModal";
 import {
-  invalidateOutageListCaches,
   removeOutageFromCache,
   setOutageDetailCache,
 } from "@/features/outages/hooks/outage-cache";
+import { invalidateOutageRelatedCaches } from "@/lib/cache-invalidation";
 import { useDocumentVisibility } from "@/hooks/useDocumentVisibility";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { formatDateTime } from "@/lib/date-time";
@@ -226,13 +226,14 @@ export default function OutageDetailsPage() {
   }, [id, outage?.status, isDocumentVisible]);
 
   /**
-   * Issue #571 — after any successful mutation the cached list pages are
-   * marked stale. Fired without awaiting so the operator sees their own
-   * edit/resolve land immediately instead of waiting on a refetch, while
-   * the next visit to /outages still reconciles against the server.
+   * Issue #571 / #1160 - after any successful mutation, mark outage lists and
+   * every derived cache (dashboard variants, payments, disputes, SLA
+   * calculations) stale. Fired without awaiting so the operator sees their own
+   * edit/resolve land immediately instead of waiting on a refetch, while the
+   * next visit to a dependent route still reconciles against the server.
    */
   function markOutageListsStale() {
-    void invalidateOutageListCaches(queryClient);
+    void invalidateOutageRelatedCaches(queryClient);
   }
 
   function startEdit() {

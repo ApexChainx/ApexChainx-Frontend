@@ -3,7 +3,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { createOutage } from "@/services/outages";
+import { invalidateOutageRelatedCaches } from "@/lib/cache-invalidation";
 import {
   buildOutageCreatePayload,
   type NewOutageFormState,
@@ -18,6 +20,7 @@ type FieldErrors = Partial<Record<"site_name" | "description" | "detected_at" | 
 
 export default function NewOutagePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -80,6 +83,7 @@ export default function NewOutagePage() {
     try {
       const outage = await createOutage(payload);
       markClean();
+      void invalidateOutageRelatedCaches(queryClient);
       router.push(`/outages/${outage.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create outage.");

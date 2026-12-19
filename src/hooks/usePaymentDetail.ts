@@ -5,6 +5,8 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fetchPayment } from "@/services/paymentService";
+import { invalidateDashboardCaches } from "@/lib/cache-invalidation";
+import { slaEventKeys } from "@/lib/query-keys";
 import type { Payment } from "@/types/payment";
 
 /**
@@ -17,7 +19,7 @@ export const PAYMENT_DETAIL_STALE_WINDOW_MS = 30_000;
 export const PAYMENT_DETAIL_GC_TIME_MS = 5 * 60_000;
 
 export function paymentDetailQueryKey(paymentId: string | null) {
-  return ["payment", "detail", paymentId] as const;
+  return slaEventKeys.payments.detail(paymentId ?? "");
 }
 
 /**
@@ -43,6 +45,11 @@ export function usePaymentDetail(paymentId: string | null) {
   const cachePayment = useCallback(
     (payment: Payment) => {
       queryClient.setQueryData(paymentDetailQueryKey(payment.id), payment);
+      // Retry/reconcile changes the payment row shown in every list and can
+      // affect dashboard totals, so keep those caches fresh alongside the
+      // authoritative detail payload we just folded in.
+      void queryClient.invalidateQueries({ queryKey: slaEventKeys.payments.lists });
+      void invalidateDashboardCaches(queryClient);
     },
     [queryClient],
   );
