@@ -1,7 +1,9 @@
-import { useState } from "react";
-/** ApexChain Network Operations Intelligence Platform */
+"use client";
 /** ApexChain Network Operations Intelligence Platform */
 
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { previewSLA } from "@/services/sla";
 import type { Severity } from "@/types/outages";
 import type { SLAResult } from "@/types/sla";
@@ -36,6 +38,40 @@ export function ResolveOutageModal({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewResult, setPreviewResult] = useState<SLAResult | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+
+  const titleId = useId();
+  const descriptionId = useId();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the trap's close callback stable while still reading the latest
+  // resolving state, so an in-flight resolution cannot be dismissed.
+  const onCloseRef = useRef(onClose);
+  const isResolvingRef = useRef(isResolving);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    isResolvingRef.current = isResolving;
+  }, [onClose, isResolving]);
+
+  const handleClose = useCallback(() => {
+    if (!isResolvingRef.current) onCloseRef.current();
+  }, []);
+
+  // Issue #1154 — the modal traps focus, owns Escape, restores focus to the
+  // trigger on close, and exposes a labelled/described dialog landmark.
+  useFocusTrap(panelRef, isOpen, handleClose, {
+    initialFocus: "[data-resolve-title]",
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -77,11 +113,31 @@ export function ResolveOutageModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) handleClose();
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        aria-busy={isResolving}
+        className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+      >
         <div className="space-y-1">
-          <h2 className="text-2xl font-semibold text-slate-900">Resolve outage</h2>
-          <p className="text-sm text-slate-500">
+          <h2
+            id={titleId}
+            data-resolve-title
+            tabIndex={-1}
+            className="text-2xl font-semibold text-slate-900"
+          >
+            Resolve outage
+          </h2>
+          <p id={descriptionId} className="text-sm text-slate-500">
             Confirm the MTTR for <span className="font-medium text-slate-700">{siteName}</span> and
             resolve outage <span className="font-medium text-slate-700">{outageId}</span>.
           </p>
@@ -111,19 +167,19 @@ export function ResolveOutageModal({
           </div>
 
           {validationError ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
               {validationError}
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
               {error}
             </div>
           ) : null}
 
           {previewError ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
               {previewError}
             </div>
           ) : null}
@@ -168,13 +224,15 @@ export function ResolveOutageModal({
 
         <div className="mt-6 flex justify-end gap-3">
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
             disabled={isResolving}
             className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handlePreview}
             disabled={isResolving || isPreviewLoading}
             className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
@@ -182,6 +240,7 @@ export function ResolveOutageModal({
             {isPreviewLoading ? "Previewing..." : "Preview SLA"}
           </button>
           <button
+            type="button"
             onClick={handleResolve}
             disabled={isResolving}
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"

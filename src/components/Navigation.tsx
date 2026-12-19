@@ -63,14 +63,8 @@ const Navigation = () => {
 
   return (
     <>
-      {/* First focusable element in the app: lets keyboard users jump past
-          the navigation straight to the page content. */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-blue-700 focus:shadow"
-      >
-        {t('common.skipToContent')}
-      </a>
+      {/* Issue #1155 — the skip-to-content link lives once in the root layout
+          so keyboard users get a single bypass target before the shell. */}
       {isOffline && (
         <div
           role="status"

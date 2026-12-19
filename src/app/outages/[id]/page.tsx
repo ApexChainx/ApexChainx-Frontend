@@ -1,7 +1,7 @@
 "use client";
 /** ApexChain Network Operations Intelligence Platform */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -18,6 +18,7 @@ import {
   setOutageDetailCache,
 } from "@/features/outages/hooks/outage-cache";
 import { useDocumentVisibility } from "@/hooks/useDocumentVisibility";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { formatDateTime } from "@/lib/date-time";
 import { debouncedCacheSet } from "@/lib/debounced-cache";
 import { persistedCache } from "@/lib/persisted-cache";
@@ -78,6 +79,37 @@ export default function OutageDetailsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+
+  // Issue #1154 — the inline delete confirmation traps focus, closes on
+  // Escape, restores focus to the Delete button, and exposes labelled and
+  // described dialog semantics. The latest `deleting` flag is mirrored into
+  // a ref so the trap callback stays stable while a delete is in flight.
+  const deleteDialogRef = useRef<HTMLDivElement | null>(null);
+  const deletingRef = useRef(deleting);
+  useEffect(() => {
+    deletingRef.current = deleting;
+  }, [deleting]);
+
+  const closeDeleteDialog = useCallback(() => {
+    if (deletingRef.current) return;
+    setShowDeleteConfirm(false);
+    setDeleteError(null);
+  }, []);
+
+  useFocusTrap(deleteDialogRef, showDeleteConfirm, closeDeleteDialog, {
+    initialFocus: "#delete-dialog-title",
+  });
+
+  useEffect(() => {
+    if (!showDeleteConfirm) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showDeleteConfirm]);
 
   useEffect(() => {
     if (!id) return;
@@ -680,30 +712,51 @@ export default function OutageDetailsPage() {
       />
 
       {showDeleteConfirm && (
-        <div role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl space-y-4">
-            <h2 id="delete-dialog-title" className="text-lg font-semibold text-slate-900">Delete outage?</h2>
-            <p className="text-sm text-slate-600">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeDeleteDialog();
+          }}
+        >
+          <div
+            ref={deleteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-dialog-title"
+            aria-describedby="delete-dialog-description"
+            aria-busy={deleting}
+            className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="delete-dialog-title"
+              tabIndex={-1}
+              className="text-lg font-semibold text-slate-900"
+            >
+              Delete outage?
+            </h2>
+            <p id="delete-dialog-description" className="text-sm text-slate-600">
               This will permanently delete outage{" "}
               <span className="font-medium">{outage.id}</span> ({outage.site_name}). This action cannot be undone.
             </p>
             {deleteError && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+              <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
                 {deleteError}{" "}
-                <button className="underline font-medium rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600" onClick={() => void handleDelete()} disabled={deleting}>
+                <button type="button" className="rounded font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600" onClick={() => void handleDelete()} disabled={deleting}>
                   Retry
                 </button>
               </div>
             )}
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => { setShowDeleteConfirm(false); setDeleteError(null); }}
+                type="button"
+                onClick={closeDeleteDialog}
                 disabled={deleting}
                 className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={() => void handleDelete()}
                 disabled={deleting}
                 className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
