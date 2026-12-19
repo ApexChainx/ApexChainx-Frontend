@@ -8,6 +8,7 @@ import { fetchBulkImportHistory } from "@/services/bulkImportService";
 import { formatDateTime } from "@/lib/date-time";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { BulkImportRecord } from "@/types/bulkImport";
+import { EmptyState } from "@/components/ui/empty-state";
 
 // Records rendered per history page. The full list is fetched once; paging is
 // client-side so the DOM stays bounded for long histories (issue #611).
@@ -122,7 +123,10 @@ export default function BulkImportHistoryPage() {
       )}
 
       {!isLoading && !isError && records.length === 0 && (
-        <p className="text-sm text-gray-400">No import history yet.</p>
+        <EmptyState
+          title="No import history yet."
+          description="Completed bulk imports will appear here."
+        />
       )}
 
       <div className="space-y-3">

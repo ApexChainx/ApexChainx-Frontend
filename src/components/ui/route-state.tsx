@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Announcer } from "@/components/ui/live-region";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RetryButton } from "@/components/ui/retry-button";
 
 import {
@@ -39,6 +40,12 @@ type RouteEmptyStateProps = BaseRouteStateProps & {
 type RouteErrorStateProps = BaseRouteStateProps & {
   primaryAction?: ActionButtonProps;
   secondaryAction?: ActionButtonProps;
+};
+
+export type RouteLoadingVariant = "page" | "table" | "cards" | "form";
+
+type RouteLoadingStateProps = Pick<BaseRouteStateProps, "title" | "description"> & {
+  variant?: RouteLoadingVariant | undefined;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -112,26 +119,84 @@ function ActionButton({
 /*                              Loading State                                 */
 /* -------------------------------------------------------------------------- */
 
+function LoadingSkeleton({ variant = "page" }: { variant?: RouteLoadingVariant }) {
+  if (variant === "table") {
+    return (
+      <div aria-hidden="true" className="space-y-3">
+        <div className="flex gap-3">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-3 flex-1" />
+          ))}
+        </div>
+        {Array.from({ length: 5 }, (_, row) => (
+          <div key={row} className="flex gap-3">
+            {Array.from({ length: 4 }, (_, column) => (
+              <Skeleton key={column} className="h-4 flex-1" />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (variant === "cards") {
+    return (
+      <div aria-hidden="true" className="grid gap-4 sm:grid-cols-3">
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="space-y-2 rounded-lg border border-slate-100 p-4">
+            <Skeleton className="h-3 w-1/2" />
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-2 w-full" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (variant === "form") {
+    return (
+      <div aria-hidden="true" className="space-y-4">
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="space-y-2">
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ))}
+        <Skeleton className="h-9 w-28" />
+      </div>
+    );
+  }
+
+  return (
+    <div aria-hidden="true" className="space-y-3">
+      <Skeleton className="h-5 w-1/3" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-5/6" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
 export function RouteLoadingState({
   title,
   description,
-}: Pick<BaseRouteStateProps, "title" | "description">) {
+  variant = "page",
+}: RouteLoadingStateProps) {
   return (
-    <RouteStateContainer
-      title={title}
-      description={description}
-      className="border-slate-200"
-      icon={
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
-      }
-    >
-      <Announcer message={title} />
-      <div className="mt-4">
-        <div className="mx-auto h-2 w-40 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full animate-pulse rounded-full bg-slate-300" />
+    <div className="flex min-h-[40vh] items-center justify-center px-4 py-10">
+      <div
+        aria-busy="true"
+        data-variant={variant}
+        className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm"
+      >
+        <Announcer message={title} />
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
+        <p className="mt-1 text-sm leading-6 text-slate-600">{description}</p>
+        <div className="mt-6">
+          <LoadingSkeleton variant={variant} />
         </div>
       </div>
-    </RouteStateContainer>
+    </div>
   );
 }
 

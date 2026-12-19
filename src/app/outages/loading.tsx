@@ -6,6 +6,7 @@ export default function Loading() {
     <RouteLoadingState
       title="Loading outages"
       description="Gathering the latest incident feed and table filters."
+      variant="table"
     />
   );
 }
