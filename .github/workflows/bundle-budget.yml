@@ -28,6 +28,12 @@ jobs:
     name: Per-route JS budget
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Required public configuration enforced by src/lib/config/env.ts during
+      # a production build; non-secret CI defaults.
+      NEXT_PUBLIC_API_BASE_URL: "/api/v1"
+      NEXT_PUBLIC_APP_URL: "https://app.apexchain.com"
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

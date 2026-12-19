@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { deleteOutage, getOutage, resolveOutage } from "@/services/outages";
 import { slaEventKeys } from "@/lib/query-keys";
+import { removeOutageFromCache } from "./outage-cache";
 import { useInvalidateOutageChange } from "./useInvalidateOnResolve";
 import { mutationQueue, registerMutationExecutor } from "@/lib/mutation-queue";
 
@@ -33,7 +34,6 @@ export function useOutage(id: string) {
 }
 
 export function useResolveOutage(id: string) {
-  const qc = useQueryClient();
   const invalidateAll = useInvalidateOutageChange();
 
   return useMutation({
@@ -55,6 +55,7 @@ export function useResolveOutage(id: string) {
 }
 
 export function useDeleteOutage() {
+  const qc = useQueryClient();
   const invalidateAll = useInvalidateOutageChange();
   return useMutation({
     mutationFn: (id: string) => {
@@ -66,7 +67,8 @@ export function useDeleteOutage() {
       });
       return deleteOutage(id);
     },
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      removeOutageFromCache(qc, id);
       void invalidateAll();
       void mutationQueue.remove(`delete-outage-`);
     },

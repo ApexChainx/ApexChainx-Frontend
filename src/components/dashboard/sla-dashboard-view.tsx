@@ -8,8 +8,10 @@ import { useQuery } from "@tanstack/react-query";
 import DashboardWidgetError from "@/components/dashboard/DashboardWidgetError";
 import KPICard from "@/components/dashboard/KPICard";
 import MetricErrorBoundary from "@/components/dashboard/MetricErrorBoundary";
-import PenaltiesRewardsChart from "@/components/dashboard/PenaltiesRewardsChart";
-import SLATrendChart from "@/components/dashboard/SLATrendChart";
+import {
+  LazyPenaltiesRewardsChart,
+  LazySLATrendChart,
+} from "@/components/dashboard/lazy-charts";
 import { RouteEmptyState, RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
@@ -426,8 +428,8 @@ export default function SLADashboardView() {
           />
         ) : metrics ? (
           <>
-            <SLATrendChart data={metrics.trends} onPointClick={onTrendClick} />
-            <PenaltiesRewardsChart data={metrics.trends} onPenaltyClick={onPenaltyClick} onRewardClick={onRewardClick} />
+            <LazySLATrendChart data={metrics.trends} onPointClick={onTrendClick} />
+            <LazyPenaltiesRewardsChart data={metrics.trends} onPenaltyClick={onPenaltyClick} onRewardClick={onRewardClick} />
           </>
         ) : null}
       </div>
@@ -436,8 +438,8 @@ export default function SLADashboardView() {
         <div>
           <p className="mb-3 text-sm font-semibold text-gray-500 uppercase tracking-wide">Comparison Window</p>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SLATrendChart data={cmp.trends} />
-            <PenaltiesRewardsChart data={cmp.trends} />
+            <LazySLATrendChart data={cmp.trends} />
+            <LazyPenaltiesRewardsChart data={cmp.trends} />
           </div>
         </div>
       ) : null}

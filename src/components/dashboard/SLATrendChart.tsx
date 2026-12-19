@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { TrendPoint } from "@/types/dashboard";
 
-interface SLATrendChartProps {
+export interface SLATrendChartProps {
   data: TrendPoint[];
   onPointClick?: (point: TrendPoint) => void;
 }

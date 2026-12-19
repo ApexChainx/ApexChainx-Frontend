@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchPayments, retryPayment } from "@/services/paymentService";
+import { invalidateDashboardCaches } from "@/lib/cache-invalidation";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { PaginatedPayments, Payment, PaymentStatus } from "@/types/payment";
 
@@ -72,7 +73,8 @@ export function useRetryQueue() {
   );
 
   const invalidatePayments = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: slaEventKeys.payments.all });
+    void queryClient.invalidateQueries({ queryKey: slaEventKeys.payments.all });
+    void invalidateDashboardCaches(queryClient);
   }, [queryClient]);
 
   const retryMutation = useMutation({

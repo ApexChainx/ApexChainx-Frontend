@@ -3,6 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, dedupeByKey } from "@/lib/api";
+import { invalidateDashboardCaches } from "@/lib/cache-invalidation";
 import { slaEventKeys } from "@/lib/query-keys";
 
 type Severity = "critical" | "high" | "medium" | "low";
@@ -54,6 +55,11 @@ export function useUpdateSlaConfig() {
       queryClient.setQueryData<EditableConfig[]>(slaEventKeys.config, (prev) =>
         prev?.map((c) => (c.severity === updated.severity ? updated : c)) ?? [],
       );
+      // Thresholds/penalties/rewards feed dashboard aggregates and SLA
+      // calculations; mark those derived caches stale without refetching the
+      // config entry we just patched with the authoritative response.
+      void invalidateDashboardCaches(queryClient);
+      void queryClient.invalidateQueries({ queryKey: slaEventKeys.sla.all });
     },
   });
 }

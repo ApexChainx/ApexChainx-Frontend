@@ -1,0 +1,30 @@
+name: ci
+
+# Issue #1146 - run the production Next.js build on every change so build-time
+# regressions (missing env validation, server/client boundary errors, bad
+# imports) fail CI instead of production deploys.
+#
+# The public env vars below are the required production configuration enforced
+# by src/lib/config/env.ts; they are non-secret build-time defaults for CI.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_BASE_URL: "/api/v1"
+      NEXT_PUBLIC_APP_URL: "https://app.apexchain.com"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
