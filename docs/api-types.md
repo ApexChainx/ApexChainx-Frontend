@@ -23,8 +23,47 @@ This produces `src/types/api.generated.ts` with strict TypeScript types for all 
 #### Setup
 
 1. Add `openapi-typescript` as a devDependency (already done).
-2. Run `npm run codegen` whenever the backend spec changes.
-3. The CI workflow (`.github/workflows/api-codegen-check.yml`) detects drift automatically.
+2. Start the backend locally so its spec is available at
+   `http://localhost:8000/openapi.json`, or point at any deployed spec URL.
+3. Run the codegen script from the repository root:
+
+   ```bash
+   # Uses http://localhost:8000/openapi.json by default
+   npm run codegen
+
+   # Or override the spec location
+   OPENAPI_SPEC_URL=https://staging.example.com/openapi.json npm run codegen
+   ```
+
+   The script runs `openapi-typescript <spec> -o src/types/api.generated.ts`.
+
+#### When to regenerate
+
+Regenerate `src/types/api.generated.ts` whenever the backend contract changes:
+
+- A backend PR adds, renames, or removes a request or response field.
+- A new endpoint is added or its path/parameters change.
+- A frontend service module starts using a schema that is missing from the
+  generated types.
+- Before opening a frontend PR that changes `src/services/` and relies on a
+  recently merged backend change.
+
+Commit the regenerated `src/types/api.generated.ts` in the same PR as the
+frontend change that depends on it. Do not edit the generated file by hand —
+rerun the command instead.
+
+CI does not currently run a dedicated codegen-drift check (the workflows under
+`.github/workflows/` cover a11y contrast, bundle budget, and e2e), so keeping
+the generated file in sync is a reviewer checklist item.
+
+#### Keeping generated types in sync
+
+1. Pull the latest backend spec and run `npm run codegen`.
+2. Review the diff in `src/types/api.generated.ts` for unexpected breaking
+   changes.
+3. Re-export the generated types from the relevant `src/types/*.ts` file only
+   where the manual wrapper is still needed.
+4. Confirm services use the typed `api.get<T>` generics rather than casts.
 
 #### Re-exporting generated types
 
@@ -55,7 +94,10 @@ Until the backend exposes an OpenAPI spec, the process is:
 
 ### Checklist for service changes
 
+- [ ] Did you rerun `npm run codegen` if the backend spec changed, and commit
+      the updated `src/types/api.generated.ts`?
 - [ ] Does the response shape match the current backend?
 - [ ] Are optional fields (`?`) correctly marked?
 - [ ] Are new fields added to the type before using them in components?
-- [ ] Does `npm run build` pass with no type errors?
+- [ ] Are manual types avoided in favour of generated or shared types where
+      possible?

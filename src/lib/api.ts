@@ -183,9 +183,11 @@ export const refreshBreaker = new CircuitBreaker();
 /** Readable-token cookies written by pre-#294 versions of setTokens(). */
 export const LEGACY_COOKIE_KEYS = ["noc_access_token", "noc_refresh_token"];
 
+export const DEFAULT_API_TIMEOUT_MS = 15_000;
+
 export const api = axios.create({
   baseURL: env.API_BASE_URL,
-  timeout: 15_000,
+  timeout: DEFAULT_API_TIMEOUT_MS,
   headers: {
     "Content-Type": "application/json",
   },
@@ -198,7 +200,7 @@ export const api = axios.create({
 // flight refresh and timeouts behave identically for all of them.
 api.interceptors.request.use((config) => {
   if (config.timeout === undefined) {
-    config.timeout = 15000;
+    config.timeout = DEFAULT_API_TIMEOUT_MS;
   }
   const correlationId = typeof window !== "undefined" ? window.sessionStorage.getItem("noc_correlation_id") || (() => {
     const id = Math.random().toString(36).substring(7);
@@ -247,8 +249,9 @@ async function doRefresh(): Promise<string> {
     env.API_REFRESH_URL,
     { refresh_token: refreshToken },
     // Send cookies so the backend can also validate the httpOnly refresh
-    // cookie when the token itself is not readable from JS.
-    { withCredentials: true },
+    // cookie when the token itself is not readable from JS. Apply the same
+    // timeout as normal API calls so a stalled refresh cannot hang the flow.
+    { withCredentials: true, timeout: DEFAULT_API_TIMEOUT_MS },
   );
 
   const newAccess = res.data.access_token ?? null;

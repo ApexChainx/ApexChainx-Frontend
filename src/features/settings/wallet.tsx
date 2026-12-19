@@ -19,6 +19,7 @@ import { useUsdRates } from "@/hooks/useUsdRates";
 import { useI18n } from "@/i18n/i18n";
 import { api } from "@/lib/api";
 import { env } from "@/lib/config/env";
+import { formatDateTime } from "@/lib/date-time";
 import { ENDPOINTS } from "@/lib/endpoints";
 import { explorerLink } from "@/lib/explorer";
 
@@ -623,7 +624,7 @@ export function WalletStatusPanel() {
               <div className="flex justify-between gap-4">
                 <dt>Last updated</dt>
                 <dd className="font-medium text-slate-900">
-                  {new Date(walletStatus.last_updated).toLocaleString()}
+                  {formatDateTime(walletStatus.last_updated)}
                 </dd>
               </div>
             </dl>

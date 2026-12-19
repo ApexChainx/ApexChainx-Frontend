@@ -1,6 +1,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import type { Locale } from './config';
+import { formatDate as formatSafeDate } from '@/lib/date-time';
 
 /**
  * Locale-aware number formatting. Uses the current app locale so values are
@@ -24,6 +25,5 @@ export function formatDate(
   locale: Locale,
   options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' },
 ): string {
-  const date = value instanceof Date ? value : new Date(value);
-  return new Intl.DateTimeFormat(locale, options).format(date);
+  return formatSafeDate(value, { ...options, locale, fallback: 'Invalid date' });
 }

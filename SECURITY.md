@@ -71,7 +71,12 @@ If you discover a security vulnerability in ApexChain Frontend, please report it
 
 ## Dependency Security
 
-To check for known vulnerabilities:
+The `dependency-audit` workflow runs `npm audit` on a weekly schedule, on manual
+dispatch, and on dependency-changing pull requests. High and critical findings
+fail the workflow. See [docs/dependency-audit-triage.md](docs/dependency-audit-triage.md)
+for the triage and exception process.
+
+To check for known vulnerabilities locally:
 
 ```bash
 npm audit

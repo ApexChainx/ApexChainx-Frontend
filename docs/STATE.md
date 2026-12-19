@@ -4,6 +4,7 @@ This document outlines the standard patterns for server state management in Apex
 
 ## Table of Contents
 - [Query Key Factory Pattern](#query-key-factory-pattern)
+- [State Ownership by Route and Feature](#state-ownership-by-route-and-feature)
 - [placeholderData: keepPreviousData Rule](#placeholderdata-keeppreviousdata-rule)
 - [Mutation Invalidation Strategy](#mutation-invalidation-strategy)
 - [Polling vs Realtime Tradeoff](#polling-vs-realtime-tradeoff)
@@ -12,7 +13,7 @@ This document outlines the standard patterns for server state management in Apex
 
 ## Query Key Factory Pattern
 
-All React Query keys must follow a structured, type-safe factory pattern to avoid duplication and ensure consistent cache management. This pattern is already implemented for outages in `src/features/outages/hooks/useOutageMutations.ts`.
+All React Query keys must follow a structured, type-safe factory pattern to avoid duplication and ensure consistent cache management. The canonical factories live in `src/lib/query-keys.ts` (`slaEventKeys` for application data and `sessionKeys` for session data).
 
 ### Standard Structure
 
@@ -32,10 +33,16 @@ export const domainKeys = {
 
 ### Example Implementation (Outages)
 ```typescript
-// src/features/outages/hooks/useOutageMutations.ts
-export const outageKeys = {
-  all: ["outages"] as const,
-  detail: (id: string) => ["outages", id] as const,
+// src/lib/query-keys.ts (excerpt)
+export const slaEventKeys = {
+  all: ["sla-events"] as const,
+  outages: {
+    all: ["sla-events", "outages"] as const,
+    lists: ["sla-events", "outages", "list"] as const,
+    list: (params?: Record<string, unknown>) =>
+      ["sla-events", "outages", "list", params] as const,
+    detail: (id: string) => ["sla-events", "outages", id] as const,
+  },
 };
 ```
 
@@ -44,7 +51,7 @@ export const outageKeys = {
 // In a component or hook
 export function useOutage(id: string) {
   return useQuery({
-    queryKey: outageKeys.detail(id),  // Use the factory
+    queryKey: slaEventKeys.outages.detail(id), // Use the factory
     queryFn: () => getOutage(id),
     enabled: !!id,
   });
@@ -200,6 +207,37 @@ onSuccess: () => {
 - ❌ Don't invalidate `['']` or use broad matches unless absolutely necessary
 - ❌ Don't forget to invalidate related queries in other domains if they display derived data
 - ❌ Don't invalidate unnecessarily - only invalidate what the mutation affects
+
+---
+
+## State Ownership by Route and Feature
+
+The app uses one shared QueryClient created by `createAppQueryClient()` in
+`src/providers/react-query.tsx`. Its app-wide defaults are `staleTime: 30s`,
+`gcTime: 5m`, up to 2 retries with capped exponential backoff, and
+`refetchOnWindowFocus: false`. Query hooks may override these defaults only for
+a specific operational reason.
+
+| Route | Main state owners | Query key family |
+|-------|-------------------|------------------|
+| `/` | Landing/dashboard view and `useDashboardMetrics` (`src/features/dashboard/hooks/useDashboardMetrics.ts`) | `slaEventKeys.dashboard`, `dashboardCompare`, `dashboardKpis`, `dashboardTrends` |
+| `/outages` | `OutagesConnectedList`, `useOutagesTableState`, `useOutages` (`src/features/outages/hooks/useOutages.ts`), and persisted outage cache helpers (`outage-cache.ts`) | `slaEventKeys.outages.lists` / `outages.list` |
+| `/outages/[id]` | Outage detail page, `useOutageDetail`, `useOutageMutations`, and persisted detail cache | `slaEventKeys.outages.detail(id)` |
+| `/outages/new` | Local form state and `useUnsavedChangesGuard`; submission calls the outages service | None (mutation only; invalidates outages family) |
+| `/payments` | `PaymentsView` with local filter/sort/pagination state; `usePayments` hook in `src/features/payments/hooks/`; detail drawer via `usePaymentDetail` | `slaEventKeys.payments.list(filters)` / `payments.detail(id)` |
+| `/payments/retry-queue` | `RetryQueueView` and `useRetryQueue` with optimistic cache updates | `slaEventKeys.payments.list` |
+| `/config` | SLA config page, `useSlaConfig`, and `useUpdateSlaConfig` | `slaEventKeys.config` |
+| `/setting` | Settings feature components, preferences/theme storage, session snapshot, and stellar health polling | `sessionKeys.*`, `slaEventKeys.stellarHealth` |
+| `/webhooks` | Webhooks page with local query/mutation hooks and webhook service calls | `slaEventKeys.webhooks.list` / `webhooks.deliveries(id)` |
+| `/bulk-import` | `BulkImportView` local state and bulk-import service calls | `slaEventKeys.bulkImports.list` (history page) |
+| `/bulk-import/history` | History page query | `slaEventKeys.bulkImports.list` |
+
+Server data lives in React Query and, where offline support is required, in the
+IndexedDB-backed `persistedCache` described in
+[offline-cache.md](./offline-cache.md). Session authentication state stays in
+`SessionProvider` (`src/providers/session.tsx`), while UI-only state such as
+filters, sort order, pagination, and open dialogs remains local to the route or
+feature component.
 
 ---
 
