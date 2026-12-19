@@ -1,6 +1,8 @@
 /** ApexChain - Network Operations Intelligence Platform */
 import { env } from "@/lib/config/env";
 import axios, { type AxiosError, type AxiosRequestConfig, type AxiosRequestHeaders, type InternalAxiosRequestConfig, type AxiosHeaderValue } from "axios";
+import { saveRedirect } from "@/lib/auth/redirectStorage";
+import { markSessionExpired } from "@/lib/auth/session-expiry";
 import { getCookie } from "@/lib/csrf";
 import { normalizeApiError } from "@/lib/errors";
 import { getBackoffDelay, parseRetryAfter, shouldRetry } from "@/lib/hermes";
@@ -65,11 +67,18 @@ export function setTokens(access: string, refresh: string): void {
   memoryRefreshToken = refresh;
 }
 
+let dispatchingLogout = false;
+
 export function clearTokens(): void {
   memoryAccessToken = null;
   memoryRefreshToken = null;
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("auth:logout"));
+  if (typeof window !== "undefined" && !dispatchingLogout) {
+    dispatchingLogout = true;
+    try {
+      window.dispatchEvent(new Event("auth:logout"));
+    } finally {
+      dispatchingLogout = false;
+    }
   }
   // Issue #294: sweep any legacy readable-token cookies left by earlier
   // versions so old sessions cannot linger and mask a valid httpOnly one.
@@ -78,6 +87,62 @@ export function clearTokens(): void {
       document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
     }
   }
+}
+
+/**
+ * Issue #1158 — endpoints whose own 401/403 response is part of the auth flow
+ * (login, registration, session probe, logout, 2FA) must not trigger the
+ * global "session expired → redirect to /login" handler. Otherwise a wrong
+ * password or a no-session bootstrap would cause a redirect loop.
+ */
+function isAuthFlowEndpoint(config: AxiosRequestConfig): boolean {
+  const url = `${config.baseURL ?? ""}${config.url ?? ""}`.toLowerCase();
+  return [
+    "/auth/login",
+    "/auth/register",
+    "/auth/session",
+    "/auth/logout",
+    "/auth/2fa",
+  ].some((endpoint) => url.includes(endpoint));
+}
+
+function shouldHandleUnauthorized(config: AxiosRequestConfig): boolean {
+  if (config.skipAuth) return false;
+  return !isAuthFlowEndpoint(config);
+}
+
+let unauthorizedRedirectInFlight = false;
+
+/**
+ * Single choke-point for 401/403 responses outside the login flow:
+ * - clear in-memory credentials and notify SessionProvider,
+ * - remember the current path so login can return the operator there,
+ * - record why the session ended for the login notice,
+ * - redirect once to /login?reason=… .
+ */
+export function handleUnauthorized(status: number): void {
+  clearTokens();
+
+  if (typeof window === "undefined") return;
+
+  const pathname = window.location.pathname;
+  if (pathname.startsWith("/login") || pathname.startsWith("/register")) {
+    return;
+  }
+
+  const reason = status === 403 ? "forbidden" : "session_expired";
+  markSessionExpired(reason);
+
+  if (unauthorizedRedirectInFlight) return;
+  unauthorizedRedirectInFlight = true;
+
+  try {
+    saveRedirect(`${pathname}${window.location.search}${window.location.hash}`);
+  } catch {
+    // Storage may be unavailable; still redirect to the login screen.
+  }
+
+  window.location.href = `/login?reason=${reason}`;
 }
 
 export class CircuitBreaker {
@@ -249,11 +314,18 @@ api.interceptors.response.use(
     if (config.signal?.aborted) {
       return Promise.reject(new DOMException("Aborted", "AbortError"));
     }
-    // Any method may recover through the refresh flow (Issue #293: an
+    // Any non-auth method may recover through the refresh flow (Issue #293: an
     // authenticated preferences PUT must refresh and retry, not just GETs).
-    if (axiosErr.response?.status === 401 && !retried.has(config)) {
+    // Auth-flow endpoints keep their own 401/403 semantics (e.g. wrong
+    // password on /auth/login must not trigger a refresh or redirect loop).
+    if (
+      axiosErr.response?.status === 401 &&
+      !retried.has(config) &&
+      !config.skipAuth &&
+      !isAuthFlowEndpoint(config)
+    ) {
       if (refreshBreaker.getState() === "OPEN") {
-        clearTokens();
+        handleUnauthorized(401);
         return Promise.reject(
           normalizeApiError({
             response: {
@@ -280,14 +352,11 @@ api.interceptors.response.use(
           config.headers = headers;
           return api.request(config);
         }
-        clearTokens();
+        handleUnauthorized(401);
         return Promise.reject(new Error("Session expired. Please sign in again."));
       } catch (refreshErr) {
         if (isDefinitiveAuthFailure(refreshErr)) {
-          clearTokens();
-          if (typeof window !== "undefined") {
-            window.location.href = "/login";
-          }
+          handleUnauthorized(401);
           return Promise.reject(new Error("Session expired. Please sign in again."));
         }
         // Transient failure — keep tokens/cookies intact so the session can
@@ -314,6 +383,17 @@ api.interceptors.response.use(
 
       await new Promise((resolve) => setTimeout(resolve, delay));
       return api.request(config);
+    }
+
+    // 3. Global 401/403 handling (Issue #1158) — a second 401 after the
+    //    refresh retry, or any 403 from a non-auth endpoint, means the
+    //    session can no longer perform the requested operation.
+    const status = axiosErr.response?.status;
+    if (
+      (status === 401 || status === 403) &&
+      shouldHandleUnauthorized(config)
+    ) {
+      handleUnauthorized(status);
     }
 
     return Promise.reject(normalizeApiError(err));

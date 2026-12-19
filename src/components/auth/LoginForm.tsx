@@ -1,11 +1,20 @@
 "use client";
 /** ApexChain Network Operations Intelligence Platform */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
+import { sanitizeRedirect } from "@/lib/auth/redirect";
+import { clearRedirect, getRedirect } from "@/lib/auth/redirectStorage";
+import {
+  clearSessionExpiryReason,
+  getServerSessionExpiryReason,
+  getSessionExpiryReason,
+  subscribeSessionExpiry,
+  type SessionExpiryReason,
+} from "@/lib/auth/session-expiry";
 import { useI18n } from "@/i18n/i18n";
 import { useSession } from "@/hooks/useSession";
 import {
@@ -29,6 +38,44 @@ const MAX_CHALLENGE_ATTEMPTS = 5;
 const LOGIN_MIN_INTERVAL_MS = 500;
 /** Issue #528 — base exponential backoff applied after a failed submit. */
 const LOGIN_FAILURE_BACKOFF_MS = 2_000;
+
+/** Issue #1172 — human-readable explanation for a forced sign-out. */
+function sessionNoticeFor(reason: SessionExpiryReason | null): string | null {
+  switch (reason) {
+    case "idle_timeout":
+      return "You were signed out after 30 minutes of inactivity. Sign in again to continue where you left off.";
+    case "session_expired":
+      return "Your session expired. Sign in again to continue where you left off.";
+    case "forbidden":
+      return "You do not have permission to view that page. Sign in with an authorized account to continue.";
+    default:
+      return null;
+  }
+}
+
+function SessionNotice({ message }: { message: string | null }) {
+  if (!message) return null;
+
+  return (
+    <p
+      role="status"
+      className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800"
+    >
+      {message}
+    </p>
+  );
+}
+
+/**
+ * Issue #1172 — consume the saved post-login destination (sanitized to prevent
+ * open redirects) and clear both redirect state and any stale expiry notice.
+ */
+function takePostLoginDestination(): string {
+  const destination = sanitizeRedirect(getRedirect());
+  clearRedirect();
+  clearSessionExpiryReason();
+  return destination;
+}
 
 /**
  * Determine whether a login outcome means a second factor is required.
@@ -84,6 +131,13 @@ export default function LoginForm() {
   const router = useRouter();
   const { storeSession } = useSession();
   const { t } = useI18n();
+
+  const expiryReason = useSyncExternalStore(
+    subscribeSessionExpiry,
+    getSessionExpiryReason,
+    getServerSessionExpiryReason,
+  );
+  const sessionNotice = sessionNoticeFor(expiryReason);
 
   const [step, setStep] = useState<LoginStep>("credentials");
   const [email, setEmail] = useState("");
@@ -173,7 +227,7 @@ export default function LoginForm() {
       const { access_token, refresh_token, user } = response.data ?? {};
       if (access_token && refresh_token && user) {
         storeSession(access_token, refresh_token, user);
-        router.push("/");
+        router.push(takePostLoginDestination());
         router.refresh();
       } else {
         setError(t("auth.unexpectedLoginResponse"));
@@ -215,7 +269,7 @@ export default function LoginForm() {
           session.user
         );
       }
-      router.push("/");
+      router.push(takePostLoginDestination());
       router.refresh();
     } catch (err) {
       const next = failedAttempts + 1;
@@ -239,6 +293,8 @@ export default function LoginForm() {
           <h1 className="text-2xl font-bold text-gray-800">{t("auth.twoFactorTitle")}</h1>
           <p className="text-sm text-gray-500">{t("auth.twoFactorSubtitle")}</p>
         </div>
+
+        <SessionNotice message={sessionNotice} />
 
         <form onSubmit={handleChallengeSubmit} className="space-y-4">
           <div className="space-y-1">
@@ -302,6 +358,8 @@ export default function LoginForm() {
         <h1 className="text-2xl font-bold text-gray-800">{t("auth.signIn")}</h1>
         <p className="text-sm text-gray-500">{t("auth.signInSubtitle")}</p>
       </div>
+
+      <SessionNotice message={sessionNotice} />
 
       <form onSubmit={handleCredentialsSubmit} className="space-y-4">
         <div className="space-y-1">

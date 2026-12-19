@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Announcer } from "@/components/ui/live-region";
+import { RetryButton } from "@/components/ui/retry-button";
 
 import {
   AlertTriangleIcon,
@@ -187,15 +188,16 @@ export function RouteErrorState({
       <Announcer message={title} assertive />
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
         {primaryAction ? (
-          <ActionButton
+          <RetryButton
+            onRetry={primaryAction.onClick}
             label={primaryAction.label}
-            onClick={primaryAction.onClick}
+            ariaLabel={primaryAction.label}
             icon={
               primaryAction.icon ?? (
                 <RotateCcwIcon className="h-4 w-4" />
               )
             }
-            variant="primary"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           />
         ) : null}
 
