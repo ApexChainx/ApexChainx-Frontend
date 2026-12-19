@@ -56,6 +56,12 @@ type Props = {
   onSortChange?: (field: SortField, order: SortOrder) => void;
   /** Controlled search field. When omitted the input keeps its own value. */
   onSearchChange?: (value: string) => void;
+  /**
+   * URL-backed pagination (issue #1201). When omitted, no pagination controls
+   * are rendered — the list shows whatever page of `data` it was given.
+   */
+  pagination?: { page: number; pageSize: number; total: number } | undefined;
+  onPageChange?: (nextPage: number) => void;
 };
 
 // Bulk resolve modal component
@@ -270,6 +276,8 @@ export default function OutagesPageClient({
   sort,
   onSortChange,
   onSearchChange,
+  pagination,
+  onPageChange,
 }: Props) {
   const queryClient = useQueryClient();
   // -----------------------------
@@ -602,6 +610,43 @@ export default function OutagesPageClient({
           </div>
         ))}
       </div>
+
+      {/* Pagination (issue #1201): page/page_size live in the URL via
+          onPageChange, so navigating pages, refreshing, and sharing the link
+          all land back on the same page. */}
+      {pagination && onPageChange && pagination.total > pagination.pageSize && (
+        <div
+          className="flex items-center justify-between gap-4 pt-2"
+          role="navigation"
+          aria-label="Outages pagination"
+        >
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Page {pagination.page} of{" "}
+            {Math.max(1, Math.ceil(pagination.total / pagination.pageSize))}{" "}
+            ({pagination.total} outage{pagination.total !== 1 ? "s" : ""})
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onPageChange(pagination.page - 1)}
+              disabled={pagination.page <= 1}
+              className="px-3 py-1.5 text-sm border rounded-md disabled:opacity-50 dark:border-slate-600 dark:text-white"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => onPageChange(pagination.page + 1)}
+              disabled={
+                pagination.page >= Math.ceil(pagination.total / pagination.pageSize)
+              }
+              className="px-3 py-1.5 text-sm border rounded-md disabled:opacity-50 dark:border-slate-600 dark:text-white"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Bulk modals */}
       <BulkResolveModal
