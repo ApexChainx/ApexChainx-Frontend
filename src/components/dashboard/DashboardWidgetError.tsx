@@ -1,6 +1,7 @@
 "use client";
 /** ApexChain Network Operations Intelligence Platform */
 
+import { RetryButton } from "@/components/ui/retry-button";
 import { ApiError, normalizeApiError } from "@/lib/errors";
 
 /**
@@ -57,15 +58,14 @@ export function DashboardWidgetError({
         </p>
       ) : null}
 
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={isRetrying}
-        aria-label={`Retry ${title}`}
-        className="mt-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2 disabled:opacity-50"
-      >
-        {isRetrying ? "Retrying…" : "Retry"}
-      </button>
+      <RetryButton
+        onRetry={onRetry}
+        label="Retry"
+        retryingLabel="Retrying…"
+        isRetrying={isRetrying}
+        ariaLabel={`Retry ${title}`}
+        className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      />
     </div>
   );
 }

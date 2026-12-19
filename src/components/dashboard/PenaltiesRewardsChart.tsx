@@ -1,7 +1,7 @@
 import { TrendPoint } from "../../types/dashboard";
 /** ApexChain Network Operations Intelligence Platform */
 
-interface PenaltiesRewardsChartProps {
+export interface PenaltiesRewardsChartProps {
   data: TrendPoint[];
   onPenaltyClick?: (point: TrendPoint) => void;
   onRewardClick?: (point: TrendPoint) => void;
