@@ -149,7 +149,8 @@ export default function RootLayout({ children }: RootLayoutProps) {
           httpEquiv="Content-Security-Policy"
           content={contentSecurityPolicy}
         />
-        <script
+        // See docs/safe-rendering.md for DOMPurify guidance – this block uses static theme data only.
+<script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {

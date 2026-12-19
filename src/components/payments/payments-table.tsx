@@ -2,7 +2,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import type { TableDensity } from "@/components/data-table";
@@ -173,6 +173,17 @@ export function PaymentsTable({
   const virtualRows = virtualize ? rowVirtualizer.getVirtualItems() : [];
   const totalSize = virtualize ? rowVirtualizer.getTotalSize() : 0;
 
+  const handleRowKeyDown = (
+    event: KeyboardEvent<HTMLTableRowElement>,
+    paymentId: string,
+  ) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onRowClick(paymentId);
+    }
+  };
+
   const headerRow = (
     <tr>
       <th
@@ -261,7 +272,7 @@ export function PaymentsTable({
         className={virtualize ? "max-h-[65vh] overflow-auto" : ""}
       >
         {virtualize ? (
-          <table className="w-full text-left" style={{ tableLayout: "fixed" }}>
+          <table aria-label="Payments" className="w-full text-left" style={{ tableLayout: "fixed" }}>
             <thead className="sticky top-0 z-10 bg-gray-50">{headerRow}</thead>
             <tbody style={{ display: "block", height: `${totalSize}px`, position: "relative" }}>
               {virtualRows.map((virtualRow) => {
@@ -271,12 +282,14 @@ export function PaymentsTable({
                 return (
                   <tr
                     key={payment.id}
-                    className="absolute left-0 right-0 w-full border-t transition-colors hover:bg-gray-50 cursor-pointer"
+                    tabIndex={0}
+                    className="absolute left-0 right-0 w-full border-t transition-colors hover:bg-gray-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
                     style={{
                       height: `${virtualRow.size}px`,
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
                     onClick={() => onRowClick(payment.id)}
+                    onKeyDown={(event) => handleRowKeyDown(event, payment.id)}
                   >
                     <PaymentCells payment={payment} cell={cell} width={columnWidth} />
                   </tr>
@@ -285,15 +298,17 @@ export function PaymentsTable({
             </tbody>
           </table>
         ) : (
-          <table className="w-full text-left">
+          <table aria-label="Payments" className="w-full text-left">
             <thead className="bg-gray-50">{headerRow}</thead>
             <tbody>
               {statusRow ??
                 items.map((payment) => (
                   <tr
                     key={payment.id}
-                    className="border-t transition-colors hover:bg-gray-50 cursor-pointer"
+                    tabIndex={0}
+                    className="border-t transition-colors hover:bg-gray-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
                     onClick={() => onRowClick(payment.id)}
+                    onKeyDown={(event) => handleRowKeyDown(event, payment.id)}
                   >
                     <PaymentCells payment={payment} cell={cell} />
                   </tr>

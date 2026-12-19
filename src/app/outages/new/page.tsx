@@ -73,6 +73,7 @@ export default function NewOutagePage() {
     <div className="mx-auto max-w-2xl px-4 py-8">
       <div className="mb-6 flex items-center gap-4">
         <button
+          type="button"
           onClick={handleLeave}
           className="text-sm text-slate-600 hover:text-slate-800"
         >
@@ -82,28 +83,36 @@ export default function NewOutagePage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          id="outage-create-error"
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-busy={submitting}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
-              Site Name <span className="text-red-500">*</span>
+            <label htmlFor="outage-site-name" className="mb-1 block text-sm font-medium text-slate-700">
+              Site Name <span className="text-red-500" aria-hidden="true">*</span>
             </label>
             <input
+              id="outage-site-name"
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               value={form.site_name}
               onChange={(e) => set("site_name", e.target.value)}
               placeholder="e.g. Lagos Node 1"
               required
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "outage-create-error" : undefined}
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Site ID</label>
+            <label htmlFor="outage-site-id" className="mb-1 block text-sm font-medium text-slate-700">Site ID</label>
             <input
+              id="outage-site-id"
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               value={form.site_id}
               onChange={(e) => set("site_id", e.target.value)}
@@ -114,8 +123,9 @@ export default function NewOutagePage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Severity</label>
+            <label htmlFor="outage-severity" className="mb-1 block text-sm font-medium text-slate-700">Severity</label>
             <select
+              id="outage-severity"
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               value={form.severity}
               onChange={(e) => set("severity", e.target.value)}
@@ -126,8 +136,9 @@ export default function NewOutagePage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Status</label>
+            <label htmlFor="outage-status" className="mb-1 block text-sm font-medium text-slate-700">Status</label>
             <select
+              id="outage-status"
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               value={form.status}
               onChange={(e) => set("status", e.target.value)}
@@ -139,8 +150,9 @@ export default function NewOutagePage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">Detected At</label>
+          <label htmlFor="outage-detected-at" className="mb-1 block text-sm font-medium text-slate-700">Detected At</label>
           <input
+            id="outage-detected-at"
             type="datetime-local"
             className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
             value={form.detected_at}
@@ -149,10 +161,11 @@ export default function NewOutagePage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Description <span className="text-red-500">*</span>
+          <label htmlFor="outage-description" className="mb-1 block text-sm font-medium text-slate-700">
+            Description <span className="text-red-500" aria-hidden="true">*</span>
           </label>
           <textarea
+            id="outage-description"
             className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
             rows={3}
             maxLength={2000}
@@ -160,17 +173,24 @@ export default function NewOutagePage() {
             onChange={(e) => set("description", e.target.value)}
             placeholder="Describe the outage…"
             required
+            aria-invalid={error ? true : undefined}
+            aria-describedby={
+              [error ? "outage-create-error" : null, "outage-description-count"]
+                .filter(Boolean)
+                .join(" ")
+            }
           />
-          <div className="text-right text-xs text-slate-600 mt-1">
+          <div id="outage-description-count" className="text-right text-xs text-slate-600 mt-1">
             {form.description.length} / 2000
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor="outage-affected-services" className="mb-1 block text-sm font-medium text-slate-700">
             Affected Services
           </label>
           <input
+            id="outage-affected-services"
             className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
             value={form.affected_services}
             onChange={(e) => set("affected_services", e.target.value)}
@@ -180,10 +200,11 @@ export default function NewOutagePage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="outage-affected-subscribers" className="mb-1 block text-sm font-medium text-slate-700">
               Affected Subscribers
             </label>
             <input
+              id="outage-affected-subscribers"
               type="number"
               min={0}
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
@@ -193,8 +214,9 @@ export default function NewOutagePage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Assigned To</label>
+            <label htmlFor="outage-assigned-to" className="mb-1 block text-sm font-medium text-slate-700">Assigned To</label>
             <input
+              id="outage-assigned-to"
               className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
               value={form.assigned_to}
               onChange={(e) => set("assigned_to", e.target.value)}

@@ -153,22 +153,30 @@ export default function PaymentsView() {
           </Link>
         </div>
         <div className="flex items-center gap-3">
-          {exportError && <span className="text-xs text-red-600">{exportError}</span>}
+          {exportError && (
+            <span id="payments-export-error" role="alert" className="text-xs text-red-600">
+              {exportError}
+            </span>
+          )}
           <button
+            type="button"
             onClick={() => void handleExport()}
             disabled={exporting}
+            aria-describedby={exportError ? "payments-export-error" : undefined}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
             {exporting ? "Exporting…" : "Export CSV"}
           </button>
           {/* FE-072: density toggle */}
-          <div className="flex items-center gap-1 text-xs text-slate-600">
+          <div className="flex items-center gap-1 text-xs text-slate-600" role="group" aria-label="Table density">
             <span className="font-medium">Density:</span>
             {(["default", "compact"] as TableDensity[]).map((d) => (
               <button
                 key={d}
-                  onClick={() => handleDensityChange(d as TableDensity)}
-                  className={`rounded px-2 py-0.5 capitalize border ${density === d ? "bg-slate-800 text-white border-slate-800" : "border-slate-200 hover:bg-slate-100"}`}
+                type="button"
+                aria-pressed={density === d}
+                onClick={() => handleDensityChange(d as TableDensity)}
+                className={`rounded px-2 py-0.5 capitalize border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${density === d ? "bg-slate-800 text-white border-slate-800" : "border-slate-200 hover:bg-slate-100"}`}
               >
                 {d}
               </button>
@@ -254,13 +262,13 @@ export default function PaymentsView() {
       />
 
       {data && totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-gray-500">
-          <span>Page {page} of {totalPages} — {data.total} total</span>
+        <nav aria-label="Payments pagination" className="flex items-center justify-between text-sm text-gray-500">
+          <span role="status" aria-live="polite">Page {page} of {totalPages} — {data.total} total</span>
           <div className="flex gap-2">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border px-3 py-1.5 transition-colors hover:bg-gray-100 disabled:opacity-40">Previous</button>
-            <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="rounded-lg border px-3 py-1.5 transition-colors hover:bg-gray-100 disabled:opacity-40">Next</button>
+            <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border px-3 py-1.5 transition-colors hover:bg-gray-100 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Previous</button>
+            <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="rounded-lg border px-3 py-1.5 transition-colors hover:bg-gray-100 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Next</button>
           </div>
-        </div>
+        </nav>
       )}
 
       <PaymentDetailDrawer

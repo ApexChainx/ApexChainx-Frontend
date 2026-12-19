@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
 import { useI18n } from "@/i18n/i18n";
 import { useSession } from "@/hooks/useSession";
+import { consumeRedirect } from "@/lib/auth/redirectStorage";
 import {
   checkThrottle,
   noteThrottleFailure,
@@ -173,7 +174,7 @@ export default function LoginForm() {
       const { access_token, refresh_token, user } = response.data ?? {};
       if (access_token && refresh_token && user) {
         storeSession(access_token, refresh_token, user);
-        router.push("/");
+        router.push(consumeRedirect()); // sanitized via sanitizeRedirect (issue #1171)
         router.refresh();
       } else {
         setError(t("auth.unexpectedLoginResponse"));
@@ -215,7 +216,7 @@ export default function LoginForm() {
           session.user
         );
       }
-      router.push("/");
+      router.push(consumeRedirect());
       router.refresh();
     } catch (err) {
       const next = failedAttempts + 1;
@@ -240,7 +241,7 @@ export default function LoginForm() {
           <p className="text-sm text-gray-500">{t("auth.twoFactorSubtitle")}</p>
         </div>
 
-        <form onSubmit={handleChallengeSubmit} className="space-y-4">
+        <form onSubmit={handleChallengeSubmit} className="space-y-4" aria-busy={loading}>
           <div className="space-y-1">
             <label htmlFor="totp" className="block text-sm font-medium text-gray-700">
               {t("auth.authCode")}
@@ -256,16 +257,36 @@ export default function LoginForm() {
               disabled={locked}
               onChange={(e) => setTotpCode(e.target.value)}
               placeholder="000 000"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={
+                [
+                  error ? "login-challenge-error" : null,
+                  throttleMessage ? "login-challenge-throttle" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">{error}</p>
+            <p
+              id="login-challenge-error"
+              role="alert"
+              className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600"
+            >
+              {error}
+            </p>
           )}
 
           {throttleMessage && (
-            <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">
+            <p
+              id="login-challenge-throttle"
+              role="status"
+              aria-live="polite"
+              className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700"
+            >
               {throttleMessage}
             </p>
           )}
@@ -296,6 +317,14 @@ export default function LoginForm() {
     );
   }
 
+  const credentialDescribedBy =
+    [
+      error ? "login-error" : null,
+      throttleMessage && loginCooldown === 0 ? "login-throttle" : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
   return (
     <div className="mx-auto max-w-sm space-y-6 p-8 pt-16">
       <div className="space-y-1">
@@ -303,7 +332,7 @@ export default function LoginForm() {
         <p className="text-sm text-gray-500">{t("auth.signInSubtitle")}</p>
       </div>
 
-      <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+      <form onSubmit={handleCredentialsSubmit} className="space-y-4" aria-busy={loading}>
         <div className="space-y-1">
           <label htmlFor="email" className="block text-sm font-medium text-gray-700">
             {t("auth.email")}
@@ -315,6 +344,8 @@ export default function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={credentialDescribedBy}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
@@ -330,16 +361,29 @@ export default function LoginForm() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={credentialDescribedBy}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">{error}</p>
+          <p
+            id="login-error"
+            role="alert"
+            className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600"
+          >
+            {error}
+          </p>
         )}
 
         {throttleMessage && loginCooldown === 0 && (
-          <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">
+          <p
+            id="login-throttle"
+            role="status"
+            aria-live="polite"
+            className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700"
+          >
             {throttleMessage}
           </p>
         )}

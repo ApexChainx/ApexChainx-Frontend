@@ -22,6 +22,7 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -46,6 +47,9 @@ interface DataTableProps<TData, TValue> {
   rowCount?: number;
   loading?: boolean;
   emptyMessage?: string;
+  /** Accessible name/caption for the table. */
+  caption?: string;
+  ariaLabel?: string;
   className?: string;
   enableRowSelection?: boolean;
   rowSelection?: Record<string, boolean>;
@@ -70,7 +74,7 @@ const DENSITY_OPTIONS: TableDensity[] = ["compact", "default", "comfortable"];
 function SortIcon({ direction }: { direction: "asc" | "desc" | false }) {
   if (!direction) {
     return (
-      <svg className="h-3 w-3 text-slate-300 opacity-0 group-hover:opacity-50 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg aria-hidden="true" className="h-3 w-3 text-slate-300 opacity-0 group-hover:opacity-50 transition-opacity" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
       </svg>
     );
@@ -78,6 +82,7 @@ function SortIcon({ direction }: { direction: "asc" | "desc" | false }) {
   
   return (
     <svg 
+      aria-hidden="true"
       className={`h-3 w-3 transition-transform ${direction === "asc" ? "" : "rotate-180"}`} 
       fill="none" 
       viewBox="0 0 24 24" 
@@ -138,6 +143,7 @@ function DensityControl({
         {DENSITY_OPTIONS.map((d) => (
           <button
             key={d}
+            type="button"
             onClick={() => onChange(d)}
             className={`px-3 py-1 text-xs font-medium capitalize transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset ${
               density === d
@@ -180,7 +186,10 @@ function ColumnVisibilityControl<TData>({
   return (
     <div className="relative" ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen(!open)}
+        aria-haspopup="true"
+        aria-expanded={open}
         className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
       >
         <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -194,6 +203,7 @@ function ColumnVisibilityControl<TData>({
           <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
             <span className="text-xs font-medium text-slate-600">Toggle columns</span>
             <button
+              type="button"
               onClick={() => allColumns.forEach((c) => c.toggleVisibility(true))}
               className="text-xs text-blue-600 hover:underline"
             >
@@ -250,7 +260,7 @@ export function useTableKeyboardNavigation({
   onFocusRow,
 }: UseTableKeyboardNavigationOptions) {
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
+  const rowRefs = useRef<Array<HTMLElement | null>>([]);
   const focusedIndexRef = useRef<number | null>(null);
 
   // Clamp the focused index when the row count shrinks (pagination/filtering).
@@ -341,7 +351,7 @@ export function useTableKeyboardNavigation({
   );
 
   const registerRow = useCallback(
-    (index: number) => (el: HTMLTableRowElement | null) => {
+    (index: number) => (el: HTMLElement | null) => {
       rowRefs.current[index] = el;
       if (el && focusedIndexRef.current === index) {
         el.focus({ preventScroll: true });
@@ -395,6 +405,8 @@ export function DataTable<TData, TValue>({
   rowCount,
   loading = false,
   emptyMessage = "No data available",
+  caption,
+  ariaLabel,
   className,
   enableRowSelection = false,
   rowSelection,
@@ -404,6 +416,7 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const config = DENSITY_CONFIG[density];
   const hasToolbar = onColumnVisibilityChange || onDensityChange;
+  const tableLabel = ariaLabel ?? caption ?? "Data table";
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
@@ -550,6 +563,9 @@ export function DataTable<TData, TValue>({
       {/* Table */}
       <div 
         ref={tableContainerRef}
+        role="region"
+        aria-label={tableLabel}
+        aria-busy={loading}
         className={`rounded-lg border border-slate-200 overflow-hidden ${
           shouldVirtualize ? "overflow-auto" : ""
         }`}
@@ -567,10 +583,19 @@ export function DataTable<TData, TValue>({
              * positioned inside the relative body container for windowed
              * rendering.
              */
-            <div role="table" aria-rowcount={rows.length}>
+            <div
+              role="table"
+              aria-label={tableLabel}
+              aria-rowcount={rowCount ?? rows.length}
+              aria-colcount={colSpan}
+              aria-busy={loading}
+              onKeyDown={keyboardNavProps.onKeyDown}
+              aria-activedescendant={keyboardNavProps["aria-activedescendant"]}
+            >
               {/* Sticky header — shares the exact grid template with body rows */}
               <div
                 role="row"
+                aria-rowindex={1}
                 className="sticky top-0 z-10 grid bg-slate-50"
                 style={{ gridTemplateColumns: gridTemplateColumns }}
               >
@@ -578,22 +603,39 @@ export function DataTable<TData, TValue>({
                   hg.headers.map((h) => {
                     const canSort = h.column.getCanSort();
                     const sortDir = h.column.getIsSorted();
+                    const sortHandler = h.column.getToggleSortingHandler();
 
                     return (
                       <div
                         key={h.id}
                         role="columnheader"
                         className={`${config.padding} ${config.textSize} flex items-center gap-1.5 whitespace-nowrap overflow-hidden font-semibold text-slate-700 text-left ${
-                          canSort ? "cursor-pointer select-none group" : ""
+                          canSort ? "select-none group" : ""
                         }`}
-                        onClick={canSort ? h.column.getToggleSortingHandler() : undefined}
                         aria-sort={
-                          sortDir === "asc" ? "ascending" :
-                          sortDir === "desc" ? "descending" : "none"
+                          canSort
+                            ? sortDir === "asc"
+                              ? "ascending"
+                              : sortDir === "desc"
+                                ? "descending"
+                                : "none"
+                            : undefined
                         }
                       >
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                        {canSort && <SortIcon direction={sortDir} />}
+                        {canSort ? (
+                          <button
+                            type="button"
+                            onClick={sortHandler}
+                            className="flex w-full items-center gap-1.5 rounded text-left font-semibold text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                          >
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                            <SortIcon direction={sortDir} />
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-1.5">
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                          </span>
+                        )}
                       </div>
                     );
                   })
@@ -608,8 +650,13 @@ export function DataTable<TData, TValue>({
                   return (
                     <div
                       key={row.id}
+                      ref={registerRow(virtualRow.index)}
+                      id={rowId(virtualRow.index)}
                       role="row"
-                      className={`absolute left-0 right-0 w-full grid overflow-hidden border-b border-slate-200 transition-colors ${
+                      tabIndex={getRowTabIndex(virtualRow.index)}
+                      aria-rowindex={virtualRow.index + 2}
+                      onFocus={() => setFocusedIndex(virtualRow.index)}
+                      className={`absolute left-0 right-0 w-full grid overflow-hidden border-b border-slate-200 transition-colors focus:outline-none ${
                         row.getIsSelected() ? "bg-blue-50" : "hover:bg-slate-50"
                       } ${enableRowSelection ? "cursor-pointer" : ""} ${
                         isFocused ? "ring-2 ring-inset ring-blue-500 bg-blue-50" : ""
@@ -640,29 +687,46 @@ export function DataTable<TData, TValue>({
           ) : (
             /* ── Normal Table ── */
             <Table>
+              <TableCaption className="sr-only">{caption ?? ariaLabel ?? "Data table"}</TableCaption>
               <TableHeader>
                 {headerGroups.map((hg) => (
                   <TableRow key={hg.id} className="bg-slate-50 hover:bg-slate-50">
                     {hg.headers.map((h) => {
                       const canSort = h.column.getCanSort();
                       const sortDir = h.column.getIsSorted();
+                      const sortHandler = h.column.getToggleSortingHandler();
                       
                       return (
                         <TableHead 
-                          key={h.id} 
+                          key={h.id}
+                          scope="col"
                           className={`${config.padding} ${config.textSize} font-semibold text-slate-700 whitespace-nowrap ${
-                            canSort ? "cursor-pointer select-none group" : ""
+                            canSort ? "select-none group" : ""
                           }`}
-                          onClick={canSort ? h.column.getToggleSortingHandler() : undefined}
                           aria-sort={
-                            sortDir === "asc" ? "ascending" : 
-                            sortDir === "desc" ? "descending" : "none"
+                            canSort
+                              ? sortDir === "asc"
+                                ? "ascending"
+                                : sortDir === "desc"
+                                  ? "descending"
+                                  : "none"
+                              : undefined
                           }
                         >
-                          <div className="flex items-center gap-1.5">
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                            {canSort && <SortIcon direction={sortDir} />}
-                          </div>
+                          {canSort ? (
+                            <button
+                              type="button"
+                              onClick={sortHandler}
+                              className="group flex w-full items-center gap-1.5 rounded text-left font-semibold text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            >
+                              {flexRender(h.column.columnDef.header, h.getContext())}
+                              <SortIcon direction={sortDir} />
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              {flexRender(h.column.columnDef.header, h.getContext())}
+                            </div>
+                          )}
                         </TableHead>
                       );
                     })}
@@ -713,8 +777,13 @@ export function DataTable<TData, TValue>({
 
       {/* Pagination */}
       {onPaginationChange && pagination && !loading && rows.length > 0 && (
-        <div className="flex items-center justify-between px-1">
-          <div className="text-xs text-slate-600">
+        <nav aria-label="Table pagination" className="flex items-center justify-between px-1">
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="text-xs text-slate-600"
+          >
             Showing <span className="font-medium">{pagination.pageIndex * pagination.pageSize + 1}</span> to{" "}
             <span className="font-medium">
               {Math.min((pagination.pageIndex + 1) * pagination.pageSize, rowCount ?? data.length)}
@@ -724,6 +793,7 @@ export function DataTable<TData, TValue>({
           
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => table.setPageIndex(0)}
               disabled={!table.getCanPreviousPage()}
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -734,6 +804,7 @@ export function DataTable<TData, TValue>({
               </svg>
             </button>
             <button
+              type="button"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -744,12 +815,13 @@ export function DataTable<TData, TValue>({
               </svg>
             </button>
             
-            <span className="text-xs text-slate-600 px-2">
+            <span className="text-xs text-slate-600 px-2" aria-live="polite">
               Page <span className="font-medium">{pagination.pageIndex + 1}</span> of{" "}
               <span className="font-medium">{table.getPageCount()}</span>
             </span>
             
             <button
+              type="button"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -760,6 +832,7 @@ export function DataTable<TData, TValue>({
               </svg>
             </button>
             <button
+              type="button"
               onClick={() => table.setPageIndex(table.getPageCount() - 1)}
               disabled={!table.getCanNextPage()}
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -770,7 +843,7 @@ export function DataTable<TData, TValue>({
               </svg>
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </div>
   );

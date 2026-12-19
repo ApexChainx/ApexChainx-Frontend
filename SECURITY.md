@@ -68,6 +68,8 @@ If you discover a security vulnerability in ApexChain Frontend, please report it
 - Error messages sanitized before display
 - Input validation on all forms
 - TypeScript strict mode prevents type-related vulnerabilities
+- Untrusted HTML is escaped by default; any raw HTML must be sanitized with
+  DOMPurify following [docs/safe-rendering.md](docs/safe-rendering.md)
 
 ## Dependency Security
 

@@ -193,6 +193,7 @@ export default function WebhooksPage() {
           <p className="text-sm text-gray-500">Manage webhook endpoints and delivery history.</p>
         </div>
         <button
+          type="button"
           onClick={openCreate}
           className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
         >
@@ -210,19 +211,24 @@ export default function WebhooksPage() {
           </h2>
 
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-gray-700">Payload URL</label>
+            <label htmlFor="webhook-payload-url" className="block text-sm font-medium text-gray-700">
+              Payload URL
+            </label>
             <input
+              id="webhook-payload-url"
               type="url"
               required
               value={formUrl}
               onChange={(e) => setFormUrl(e.target.value)}
               placeholder="https://example.com/webhook"
+              aria-invalid={formError ? true : undefined}
+              aria-describedby={formError ? "webhook-form-error" : undefined}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
 
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-gray-700">Events</p>
+          <fieldset className="space-y-2" aria-describedby={formError ? "webhook-form-error" : undefined}>
+            <legend className="text-sm font-medium text-gray-700">Events</legend>
             <div className="flex flex-wrap gap-2">
               {AVAILABLE_EVENTS.map((ev) => (
                 <label key={ev} className="flex cursor-pointer items-center gap-1.5 text-sm">
@@ -236,10 +242,16 @@ export default function WebhooksPage() {
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           {formError && (
-            <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">{formError}</p>
+            <p
+              id="webhook-form-error"
+              role="alert"
+              className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600"
+            >
+              {formError}
+            </p>
           )}
 
           <div className="flex gap-2">
@@ -284,6 +296,8 @@ export default function WebhooksPage() {
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <button
+                    type="button"
+                    aria-expanded={selectedWebhook?.id === wh.id}
                     onClick={() => {
                       setSelectedWebhook(selectedWebhook?.id === wh.id ? null : wh);
                       setDeliveryFilter("all");
@@ -294,6 +308,7 @@ export default function WebhooksPage() {
                     {selectedWebhook?.id === wh.id ? "Hide deliveries" : "Deliveries"}
                   </button>
                   <button
+                    type="button"
                     onClick={() =>
                       setSecretForId((current) => (current === wh.id ? null : wh.id))
                     }
@@ -303,12 +318,14 @@ export default function WebhooksPage() {
                     {secretForId === wh.id ? "Hide secret" : "Signing secret"}
                   </button>
                   <button
+                    type="button"
                     onClick={() => openEdit(wh)}
                     className="rounded border px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
                   >
                     Edit
                   </button>
                   <button
+                    type="button"
                     onClick={() => setPendingDelete(wh)}
                     disabled={deleteMutation.isPending}
                     className="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
@@ -363,7 +380,10 @@ export default function WebhooksPage() {
                   </div>
 
                   {retryError && (
-                    <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
+                    <p
+                      role="alert"
+                      className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600"
+                    >
                       {retryError}
                     </p>
                   )}
@@ -399,6 +419,7 @@ export default function WebhooksPage() {
                               </span>
                               {d.status === "failed" && (
                                 <button
+                                  type="button"
                                   onClick={() =>
                                     retryMutation.mutate({ webhookId: wh.id, deliveryId: d.id })
                                   }

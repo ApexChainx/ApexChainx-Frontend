@@ -1,6 +1,12 @@
 /** ApexChain Network Operations Intelligence Platform */
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import { isSafeRedirect, sanitizeRedirect, getSafeDefault } from "@/lib/auth/redirect";
+import {
+  clearRedirect,
+  consumeRedirect,
+  getRedirect,
+  saveRedirect,
+} from "@/lib/auth/redirectStorage";
 
 describe("isSafeRedirect", () => {
   describe("rejects attack payloads", () => {
@@ -18,6 +24,10 @@ describe("isSafeRedirect", () => {
       ["vbscript:msgbox(1)", false],
       ["https://evil.example/", false],
       ["http://evil.example/phish", false],
+      // Percent-encoded protocol-relative / backslash / auth-route targets
+      ["/%2f%2fevil.example/phish", false],
+      ["/%5cevil.example", false],
+      ["/%6cogin", false],
       // Control characters (literal and percent-encoded)
       ["/%0d%0aLocation:%20//evil.example", false],
       ["/login%0d%0aLocation:%20//evil", false],
@@ -76,6 +86,39 @@ describe("sanitizeRedirect", () => {
     expect(isSafeRedirect("/login")).toBe(false);
     expect(isSafeRedirect("/register")).toBe(false);
     expect(sanitizeRedirect("/login?next=/outages")).toBe("/");
+  });
+});
+
+describe("redirectStorage", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("stores a safe target and consumes it exactly once", () => {
+    saveRedirect("/payments?page=2");
+
+    expect(getRedirect()).toBe("/payments?page=2");
+    expect(consumeRedirect()).toBe("/payments?page=2");
+    expect(getRedirect()).toBeNull();
+    expect(consumeRedirect()).toBe(getSafeDefault());
+  });
+
+  it("never stores an unsafe target", () => {
+    saveRedirect("https://evil.example/phish");
+    expect(sessionStorage.getItem("auth_redirect")).toBe(getSafeDefault());
+
+    clearRedirect();
+    expect(getRedirect()).toBeNull();
+  });
+
+  it("sanitizes tampered storage before it can be used for navigation", () => {
+    sessionStorage.setItem("auth_redirect", "//evil.example/phish");
+    expect(getRedirect()).toBe(getSafeDefault());
+    expect(consumeRedirect()).toBe(getSafeDefault());
+  });
+
+  it("returns the safe default when nothing was saved", () => {
+    expect(consumeRedirect()).toBe(getSafeDefault());
   });
 });
 
