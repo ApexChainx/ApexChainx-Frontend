@@ -47,7 +47,9 @@ User → Frontend → Backend → Smart Contracts → Backend → Frontend
 - [Stabilized Baseline](#stabilized-baseline)
 - [Current Limitations](#current-limitations)
 - [Contributing Notes](#contributing-notes)
+- [UI Screenshot & Documentation Update Policy](#ui-screenshot--documentation-update-policy)
 - [Related Repositories](#related-repositories)
+- [Troubleshooting Common Issues](#troubleshooting-common-issues)
 
 ---
 
@@ -279,6 +281,19 @@ When making frontend changes:
 - **Type safety:** No `as` type assertions on raw API responses; use typed generics
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed contribution guidelines.
+
+---
+
+## UI Screenshot & Documentation Update Policy
+
+Keep README screenshots and documented UX in sync with what actually ships. When a change affects the UI:
+
+- **PRs that change layout, navigation, or any screen's visible content** must update or add a screenshot in the relevant README/docs section in the same PR, not as a follow-up.
+- **Before a release/tag**, do a pass over the README (and any `docs/` screenshots) and confirm each image still matches the current app — replace stale ones rather than leaving outdated UI in the docs.
+- Store screenshots under `docs/screenshots/` (create it if it doesn't exist) and reference them with relative paths, so they render on GitHub without external hosting.
+- Name screenshots after the screen and state they show (e.g. `outages-list-empty.png`, `outage-detail-resolved.png`) so a stale image is easy to spot next to the current page.
+- Prefer small, cropped screenshots of the relevant area over full-page captures; redact any wallet addresses, secret keys, or environment-specific URLs before committing an image.
+- If a PR is purely visual (styling, copy, layout) and it is impractical to capture a new screenshot in that PR, note in the PR description which README section's screenshot is now stale so it is addressed before the next release pass.
 
 ---
 
@@ -618,26 +633,39 @@ To see the full automation in action:
 
 ## Troubleshooting Common Issues
 
-**Backend won't start**:
-- Ensure virtual environment is activated
-- Verify all dependencies are installed
-- Check that .env file is properly configured with all required variables
+### Node version mismatches
 
-**Frontend can't connect to backend**:
-- Verify backend is running on port 8000
-- Check CORS settings in backend
-- Ensure NEXT_PUBLIC_API_BASE_URL is correct in .env.local
+- Run `node -v` and confirm it reports **20.x or newer**; the app targets Next.js 16, which drops support for older Node releases and can fail to install or build on them.
+- If you manage multiple Node versions, pin this repo to the right one with `nvm use 20` (or `fnm use 20`), or add an `.nvmrc`/`.node-version` file locally.
+- After switching Node versions, delete `node_modules` and the lockfile-derived cache, then reinstall: `rm -rf node_modules && npm install`.
+- `npm run dev` failing with native module errors (e.g. from `sharp`) is almost always a Node version or architecture mismatch — reinstall after confirming the Node version above.
 
-**Stellar transactions fail**:
+### Environment variables
+
+- Copy your local overrides into `.env.local` (not `.env`, which is checked by other tooling); Next.js only loads `.env.local` for the dev server and it is git-ignored.
+- At minimum, set `NEXT_PUBLIC_API_BASE_URL` to your backend's URL (defaults assume `http://localhost:8000`). See `src/lib/config/env.ts` for every variable the frontend reads (API base URL, app URL, Stellar network/horizon URL, contract addresses).
+- Any variable the browser needs must be prefixed with `NEXT_PUBLIC_`; a server-only variable without that prefix will be `undefined` in client components.
+- Restart `npm run dev` after changing `.env.local` — Next.js only reads env files at server start, not on hot reload.
+
+### CORS errors
+
+- If the browser console shows `blocked by CORS policy` when calling the backend, confirm `apexchainx-backend` has this frontend's origin (`http://localhost:3000` by default) in its allowed origins/CORS configuration.
+- Mismatched ports are the most common cause: verify the frontend is on `3000` and the backend on `8000`, matching `NEXT_PUBLIC_API_BASE_URL`.
+- A CORS error in the console alongside a successful request in the Network tab's response body usually means the preflight (`OPTIONS`) response is missing the right headers on the backend, not a frontend bug.
+
+### Backend connectivity
+
+- Confirm the backend is actually running and reachable: `curl http://localhost:8000/docs` (or your configured `NEXT_PUBLIC_API_BASE_URL`) should return a response, not a connection error.
+- **Backend won't start**: ensure its virtual environment is activated, dependencies are installed, and its own `.env` is configured with all required variables.
+- **Frontend can't connect to backend**: verify the backend is running on port 8000, check CORS settings in the backend, and ensure `NEXT_PUBLIC_API_BASE_URL` is correct in `.env.local`.
+- **Outages/API-backed views not appearing**: check the browser console and Network tab for failed requests, verify the backend has data (e.g. via its `/docs` endpoint), and confirm you're authenticated in the frontend if the route requires it.
+
+### Stellar transactions fail
+
 - Ensure you have sufficient XLM balance
 - Verify trustline is established for USDC
 - Check that Freighter is switched to Testnet
-- Confirm contract addresses are correct in both .env files
-
-**Outages not appearing**:
-- Check browser console for API errors
-- Verify backend created the outages successfully via /docs endpoint
-- Ensure you're logged into the frontend application
+- Confirm contract addresses are correct in both `.env` files
 
 ---
 

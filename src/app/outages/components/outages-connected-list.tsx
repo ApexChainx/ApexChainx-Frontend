@@ -38,6 +38,12 @@ const SEARCH_DEBOUNCE_MS = 300;
  * from the URL (never copied into local state by an effect), the restored
  * filters are already in place on the first render and the list fetches once —
  * there is no reconcile-then-refetch double request.
+ *
+ * Issue #1201 — `page` and `page_size` are part of the same URL-derived
+ * state as the filters/sort above, and are now actually passed to
+ * `useOutages` and surfaced as pagination controls, so the current page also
+ * survives a refresh or a shared link instead of silently resetting to the
+ * first page of results.
  */
 export default function OutagesConnectedList() {
   const { state, actions } = useOutagesTableState();
@@ -46,6 +52,8 @@ export default function OutagesConnectedList() {
   const debouncedSearch = useDebounce(rawSearch, SEARCH_DEBOUNCE_MS);
 
   const { data, isLoading, isFetching } = useOutages({
+    page: state.page,
+    page_size: state.page_size,
     search: debouncedSearch || undefined,
     severity: state.severity,
     status: state.status,
@@ -88,6 +96,12 @@ export default function OutagesConnectedList() {
         sort={{ field: state.sort_field ?? "detected_at", order: state.sort_order }}
         onSortChange={actions.setSort}
         onSearchChange={actions.setSearch}
+        pagination={{
+          page: data?.page ?? state.page,
+          pageSize: data?.page_size ?? state.page_size,
+          total: data?.total ?? 0,
+        }}
+        onPageChange={actions.setPage}
       />
     </div>
   );
