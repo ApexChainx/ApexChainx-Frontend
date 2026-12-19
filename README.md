@@ -101,6 +101,9 @@ The shared shell and providers live in:
  - `src/providers/session.tsx` — Authentication and session management
 
 Feature modules are organized under `src/features/` for domain-specific UI and hooks.
+Session credentials are kept in memory / httpOnly cookies only; see
+[docs/session-storage.md](./docs/session-storage.md) for the client storage policy.
+Unknown routes render the branded 404 at `src/app/not-found.tsx`.
 
 The app is offline-first for outage reads: an IndexedDB layer
 (`src/lib/persisted-cache.ts`), the React Query cache, and a service worker
@@ -163,7 +166,7 @@ Local development expects the backend running on port `8000`.
 
 ### Prerequisites
 
-- **Node.js** 20+ (LTS recommended)
+- **Node.js** 20.9+ (LTS recommended; pinned in `.nvmrc`)
 - **npm** 9+
 - Running backend from `apexchainx-backend`
 
@@ -173,6 +176,9 @@ Local development expects the backend running on port `8000`.
 # Clone the repository
 git clone https://github.com/ApexChainx/ApexChainx-Frontend.git
 cd ApexChainx-Frontend
+
+# Use the pinned Node version (requires nvm)
+nvm use
 
 # Install dependencies
 npm install
@@ -191,6 +197,8 @@ The application will be available at **[http://localhost:3000](http://localhost:
 | `npm run build` | Create optimized production build |
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint for code quality |
+| `npm run format` | Format changed files (use `-- --all` for the whole repo) |
+| `npm run format:check` | Verify formatting without writing files |
 | `npm run typecheck` | Run TypeScript type checking without a full build |
 | `npm run test` | Run Vitest test suite |
 
