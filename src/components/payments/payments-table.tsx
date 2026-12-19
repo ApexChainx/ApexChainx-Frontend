@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import type { TableDensity } from "@/components/data-table";
+import { formatDate } from "@/lib/date-time";
 import { RouteEmptyState, RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import type { Payment } from "@/types/payment";
 
@@ -119,7 +120,7 @@ function PaymentCells({ payment, cell, width }: { payment: Payment; cell: string
         {payment.type === "penalty" ? "-" : "+"}${payment.amount.toLocaleString()}
       </td>
       <td className={`${cell} text-gray-600`} style={style}>
-        {new Date(payment.created_at).toLocaleDateString()}
+        {formatDate(payment.created_at)}
       </td>
       <td className={`${cell} font-mono text-gray-500`} style={style}>{payment.asset_code}</td>
       <td className={cell} style={style}>

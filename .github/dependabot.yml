@@ -1,4 +1,28 @@
 # ApexChain Dependabot Configuration
+#
+# Dependency update review checklist
+# -----------------------------------
+# Before approving/merging a Dependabot PR, the reviewer must:
+#   1. Read the release notes / changelog linked in the PR body for breaking
+#      changes, deprecations, or security advisories being fixed.
+#   2. Pull the branch (or let CI run) and verify, in this order:
+#        - npm run lint       (no new errors)
+#        - npm run typecheck  (no new errors)
+#        - npm run test       (Vitest suite passes)
+#        - npm run build      (production build succeeds)
+#        - npm run test:e2e   (Playwright suite passes, required for
+#          dependencies touching routing, auth, or the API client)
+#   3. For a major version bump, smoke-test the app locally (`npm run dev`)
+#      against a running `apexchainx-backend`, covering at least: outages
+#      list/detail, SLA dashboard, and payments views.
+#   4. Confirm `package-lock.json` is the only lockfile change and no
+#      unrelated dependencies were bumped as a side effect.
+#   5. Group unrelated failing updates are either fixed or closed with a
+#      comment explaining why they're deferred, not left open indefinitely.
+# A Dependabot PR may only be merged once steps 2 (minor/patch) or 2-3
+# (major) are green; CI reproduces the lint/test/build checks, but e2e and
+# manual smoke-testing are reviewer responsibilities until e2e runs in CI
+# for every PR.
 
 version: 2
 updates:

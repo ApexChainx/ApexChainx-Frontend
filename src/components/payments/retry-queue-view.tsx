@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/date-time";
 import { ConfirmDialog } from "@/components/payments/ConfirmDialog";
 import { RouteEmptyState, RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import { useRetryQueue } from "@/features/payments/hooks/useRetryQueue";
@@ -161,7 +162,7 @@ export default function RetryQueueView() {
                   {payment.type === "penalty" ? "-" : "+"}${payment.amount.toLocaleString()}
                 </td>
                 <td className={`${cell} text-gray-600`}>
-                  {new Date(payment.created_at).toLocaleDateString()}
+                  {formatDate(payment.created_at)}
                 </td>
                 <td className={`${cell} font-mono text-gray-500`}>{payment.asset_code}</td>
                 <td className={cell}>

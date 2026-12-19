@@ -7,6 +7,7 @@ import Link from "next/link";
 import { RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import { useToast } from "@/components/ui/toast";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { formatDateTime } from "@/lib/date-time";
 import { explorerLink } from "@/lib/explorer";
 import { retryPayment, reconcilePayment } from "@/services/paymentService";
 import { usePaymentDetail } from "@/hooks/usePaymentDetail";
@@ -342,10 +343,7 @@ export function PaymentDetailDrawer({ paymentId, onClose }: Props) {
                   label="Created" 
                   value={
                     <time dateTime={payment.created_at}>
-                      {new Date(payment.created_at).toLocaleString(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      {formatDateTime(payment.created_at)}
                     </time>
                   } 
                 />
@@ -355,10 +353,7 @@ export function PaymentDetailDrawer({ paymentId, onClose }: Props) {
                     label="Confirmed" 
                     value={
                       <time dateTime={payment.confirmed_at}>
-                        {new Date(payment.confirmed_at).toLocaleString(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
+                        {formatDateTime(payment.confirmed_at)}
                       </time>
                     } 
                   />

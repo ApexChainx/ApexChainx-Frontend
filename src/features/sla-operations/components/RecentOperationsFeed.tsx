@@ -1,3 +1,6 @@
+import { formatDateTime, isValidDate } from "@/lib/date-time";
+import { sanitizeText } from "../utils/sanitize";
+
 export interface RecentOperation {
   id: string;
   title: string;
@@ -31,14 +34,15 @@ export function RecentOperationsFeed({
     body = (
       <ul className="divide-y">
         {operations.slice(0, limit).map((op) => {
-          const date = new Date(op.timestamp);
-          const valid = !Number.isNaN(date.getTime());
+          const valid = isValidDate(op.timestamp);
           return (
             <li key={op.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="font-medium">{op.title}</span>
-              {op.status ? <span className="text-sm text-gray-600">{op.status}</span> : null}
+              <span className="font-medium">{sanitizeText(op.title)}</span>
+              {op.status ? (
+                <span className="text-sm text-gray-600">{sanitizeText(op.status)}</span>
+              ) : null}
               <time dateTime={valid ? op.timestamp : undefined} className="text-sm text-gray-500">
-                {valid ? date.toLocaleString() : "Unknown time"}
+                {formatDateTime(op.timestamp, { fallback: "Unknown time" })}
               </time>
             </li>
           );

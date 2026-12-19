@@ -18,6 +18,7 @@ import {
 } from "@/features/outages/hooks/outage-cache";
 import { invalidateOutageRelatedCaches } from "@/lib/cache-invalidation";
 import { useDocumentVisibility } from "@/hooks/useDocumentVisibility";
+import { formatDateTime } from "@/lib/date-time";
 import { debouncedCacheSet } from "@/lib/debounced-cache";
 import { persistedCache } from "@/lib/persisted-cache";
 import { getOutage, resolveOutage, updateOutage, deleteOutage } from "@/services/outages";
@@ -492,12 +493,12 @@ export default function OutageDetailsPage() {
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Started At</span>
-              <span className="font-medium">{new Date(outage.detected_at).toLocaleString()}</span>
+              <span className="font-medium">{formatDateTime(outage.detected_at)}</span>
             </div>
             <Separator />
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Resolved At</span>
-              <span className="font-medium">{outage.resolved_at ? new Date(outage.resolved_at).toLocaleString() : "Ongoing"}</span>
+              <span className="font-medium">{outage.resolved_at ? formatDateTime(outage.resolved_at) : "Ongoing"}</span>
             </div>
           </CardContent>
         </Card>
@@ -618,7 +619,7 @@ export default function OutageDetailsPage() {
                   <li key={i} className="relative">
                     <span className="absolute -left-[1.35rem] top-1 h-3 w-3 rounded-full border-2 border-blue-500 bg-white" />
                     <p className="text-sm font-medium text-slate-900">{event.label}</p>
-                    <p className="text-xs text-slate-500">{new Date(event.time).toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">{formatDateTime(event.time)}</p>
                     {event.note && <p className="mt-0.5 text-xs text-slate-500">{event.note}</p>}
                   </li>
                 ))}

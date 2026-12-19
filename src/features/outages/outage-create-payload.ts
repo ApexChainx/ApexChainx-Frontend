@@ -13,6 +13,7 @@
  * unit-testable without rendering the form.
  */
 
+import { sanitizeText } from "@/features/sla-operations/utils/sanitize";
 import type { OutageCreate, OutageStatus, Severity } from "@/types/outages";
 
 /** Raw, string-valued form state as held by the new-outage page. */
@@ -45,23 +46,25 @@ export function buildOutageCreatePayload(
   const affectedSubscribers = form.affected_subscribers.trim()
     ? Number.parseInt(form.affected_subscribers.trim(), 10)
     : undefined;
+  const siteId = sanitizeText(form.site_id);
+  const assignedTo = sanitizeText(form.assigned_to);
 
   return {
-    site_name: form.site_name.trim(),
-    site_id: form.site_id.trim() || undefined,
+    site_name: sanitizeText(form.site_name),
+    site_id: siteId || undefined,
     severity: form.severity,
     status: form.status,
     detected_at: new Date(form.detected_at).toISOString(),
-    description: form.description.trim(),
+    description: sanitizeText(form.description, { preserveLineBreaks: true }),
     affected_services: form.affected_services
       ? form.affected_services
           .split(",")
-          .map((s) => s.trim())
+          .map((s) => sanitizeText(s))
           .filter(Boolean)
       : [],
     affected_subscribers: Number.isFinite(affectedSubscribers)
       ? affectedSubscribers
       : undefined,
-    assigned_to: form.assigned_to.trim() || undefined,
+    assigned_to: assignedTo || undefined,
   };
 }

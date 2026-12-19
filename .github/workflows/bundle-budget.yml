@@ -1,9 +1,9 @@
 name: bundle-budget
 
-# Issue #633 - guards the per-route code splitting. `scripts/check-bundle-budget.mjs`
-# measures each App Router entry's first-load JS from the build manifest and
-# fails when a route grows by more than `tolerancePercent` (10%) over the sizes
-# recorded in bundle-budget.json.
+# Issue #633 / #1148 — guards the per-route code splitting.
+# `scripts/check-bundle-budget.mjs` measures each App Router entry's first-load
+# JS from the build manifest and fails when a route grows by more than
+# `tolerancePercent` (10%) over the sizes recorded in bundle-budget.json.
 #
 # `bundle-budget.json` starts empty: routes without a recorded baseline are
 # reported as warnings, so this can be enabled before every route is budgeted.
@@ -14,11 +14,20 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-budget-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   budget:
     name: Per-route JS budget
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # Required public configuration enforced by src/lib/config/env.ts during
       # a production build; non-secret CI defaults.
@@ -29,8 +38,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: ".nvmrc"
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npm run check:bundle
+      - name: Build production bundle
+        run: npm run build
+      - name: Check bundle budget
+        id: budget
+        run: npm run check:bundle
+      - name: Write bundle budget summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Bundle budget check"
+            echo ""
+            echo "- Command: \`npm run check:bundle\`"
+            echo "- Baselines: \`bundle-budget.json\` (tolerance 10%)"
+            echo "- Result: ${{ steps.budget.outcome }}"
+            echo ""
+            echo "A failure means a route exceeded its recorded first-load JS budget."
+            echo "Review the per-route deltas in the job log; only refresh baselines with \`npm run check:bundle -- --update\` after confirming the increase is intentional."
+          } >> "$GITHUB_STEP_SUMMARY"

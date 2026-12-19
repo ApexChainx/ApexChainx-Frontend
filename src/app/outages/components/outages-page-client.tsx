@@ -2,9 +2,11 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import { outageKeys } from "@/features/outages/hooks/useOutageMutations";
+import { formatDateTime } from "@/lib/date-time";
 import { logger } from "@/lib/logger";
 import { type SortField, type SortOrder } from "@/lib/urlState";
-import { resolveOutage, updateOutage } from "@/services/outages";
+import { deleteOutage, resolveOutage, updateOutage } from "@/services/outages";
+import { ConfirmActionDialog } from "@/features/confirm/ConfirmActionDialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
@@ -55,6 +57,12 @@ type Props = {
   onSortChange?: (field: SortField, order: SortOrder) => void;
   /** Controlled search field. When omitted the input keeps its own value. */
   onSearchChange?: (value: string) => void;
+  /**
+   * URL-backed pagination (issue #1201). When omitted, no pagination controls
+   * are rendered — the list shows whatever page of `data` it was given.
+   */
+  pagination?: { page: number; pageSize: number; total: number } | undefined;
+  onPageChange?: (nextPage: number) => void;
 };
 
 // Bulk resolve modal component
@@ -269,6 +277,8 @@ export default function OutagesPageClient({
   sort,
   onSortChange,
   onSearchChange,
+  pagination,
+  onPageChange,
 }: Props) {
   const queryClient = useQueryClient();
   // -----------------------------
@@ -281,6 +291,9 @@ export default function OutagesPageClient({
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // The search term shown in the input (URL-backed when controlled).
   const search = onSearchChange ? searchTerm : localSearch;
@@ -358,8 +371,21 @@ export default function OutagesPageClient({
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
+    if (selectedIds.length === 0) return;
     logger.info("Delete outages requested", { selectedIds });
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await Promise.all(selectedIds.map((id) => deleteOutage(id)));
+      await queryClient.invalidateQueries({ queryKey: outageKeys.lists, exact: false });
+      setSelectedIds([]);
+      setDeleteConfirmOpen(false);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Delete failed. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   function handleExport() {
@@ -526,7 +552,10 @@ export default function OutagesPageClient({
           </button>
 
           <button
-            onClick={handleDelete}
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteConfirmOpen(true);
+            }}
             disabled={!selectedIds.length}
             className="px-4 py-2 bg-red-500 text-white rounded-md disabled:opacity-50"
           >
@@ -562,7 +591,7 @@ export default function OutagesPageClient({
               <h3 className="font-medium text-slate-900 dark:text-white">{item.title}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {new Date(item.createdAt).toLocaleString()}
+                  {formatDateTime(item.createdAt)}
                 </p>
                 {item.assigned_to && (
                   <span className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded">
@@ -582,6 +611,43 @@ export default function OutagesPageClient({
           </div>
         ))}
       </div>
+
+      {/* Pagination (issue #1201): page/page_size live in the URL via
+          onPageChange, so navigating pages, refreshing, and sharing the link
+          all land back on the same page. */}
+      {pagination && onPageChange && pagination.total > pagination.pageSize && (
+        <div
+          className="flex items-center justify-between gap-4 pt-2"
+          role="navigation"
+          aria-label="Outages pagination"
+        >
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Page {pagination.page} of{" "}
+            {Math.max(1, Math.ceil(pagination.total / pagination.pageSize))}{" "}
+            ({pagination.total} outage{pagination.total !== 1 ? "s" : ""})
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onPageChange(pagination.page - 1)}
+              disabled={pagination.page <= 1}
+              className="px-3 py-1.5 text-sm border rounded-md disabled:opacity-50 dark:border-slate-600 dark:text-white"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => onPageChange(pagination.page + 1)}
+              disabled={
+                pagination.page >= Math.ceil(pagination.total / pagination.pageSize)
+              }
+              className="px-3 py-1.5 text-sm border rounded-md disabled:opacity-50 dark:border-slate-600 dark:text-white"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Bulk modals */}
       <BulkResolveModal
@@ -608,6 +674,23 @@ export default function OutagesPageClient({
           setError(null);
         }}
         onConfirmAssign={handleBulkAssign}
+      />
+
+      <ConfirmActionDialog
+        open={deleteConfirmOpen}
+        title={`Delete ${selectedIds.length} outage${selectedIds.length === 1 ? "" : "s"}?`}
+        message={
+          deleteError
+            ? `Delete failed: ${deleteError}`
+            : `This permanently deletes the ${selectedIds.length} selected outage${selectedIds.length === 1 ? "" : "s"}. This cannot be undone.`
+        }
+        confirmLabel="Delete"
+        loading={isDeleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => {
+          setDeleteConfirmOpen(false);
+          setDeleteError(null);
+        }}
       />
     </div>
   );

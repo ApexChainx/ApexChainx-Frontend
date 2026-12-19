@@ -16,11 +16,14 @@ import {
   useUnsavedChangesGuard,
 } from "@/hooks/useUnsavedChangesGuard";
 
+type FieldErrors = Partial<Record<"site_name" | "description" | "detected_at" | "affected_subscribers", string>>;
+
 export default function NewOutagePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [form, setForm] = useState<NewOutageFormState>({
     site_name: "",
@@ -39,17 +42,38 @@ export default function NewOutagePage() {
 
   function set(field: string, value: string) {
     setForm((f) => ({ ...f, [field]: value } as NewOutageFormState));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function validateForm(): FieldErrors {
+    const errors: FieldErrors = {};
+    if (!form.site_name.trim()) {
+      errors.site_name = "Enter the site name, for example Lagos Node 1.";
+    }
+    if (!form.description.trim()) {
+      errors.description = "Describe what failed and which service is affected.";
+    }
+    if (!form.detected_at) {
+      errors.detected_at = "Choose the time when the outage was detected.";
+    }
+    if (form.affected_subscribers && Number(form.affected_subscribers) < 0) {
+      errors.affected_subscribers = "Affected subscribers cannot be a negative number.";
+    }
+    return errors;
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.site_name.trim() || !form.description.trim()) {
-      setError("Site name and description are required.");
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError("Fix the highlighted fields, then try again.");
       return;
     }
 
     setSubmitting(true);
     setError(null);
+    setFieldErrors({});
 
     // Issue #569 — no client-minted id. `createOutage` returns the canonical
     // server-assigned `OUT-` id, and that is what we navigate with and what
@@ -98,12 +122,19 @@ export default function NewOutagePage() {
               Site Name <span className="text-red-500">*</span>
             </label>
             <input
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+              className={`w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.site_name ? "border-red-400" : "border-slate-200"}`}
               value={form.site_name}
               onChange={(e) => set("site_name", e.target.value)}
               placeholder="e.g. Lagos Node 1"
+              aria-invalid={Boolean(fieldErrors.site_name)}
+              aria-describedby={fieldErrors.site_name ? "site-name-error" : undefined}
               required
             />
+            {fieldErrors.site_name && (
+              <p id="site-name-error" className="mt-1 text-xs text-red-600">
+                {fieldErrors.site_name}
+              </p>
+            )}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700">Site ID</label>
@@ -146,10 +177,17 @@ export default function NewOutagePage() {
           <label className="mb-1 block text-sm font-medium text-slate-700">Detected At</label>
           <input
             type="datetime-local"
-            className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+            className={`w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.detected_at ? "border-red-400" : "border-slate-200"}`}
             value={form.detected_at}
             onChange={(e) => set("detected_at", e.target.value)}
+            aria-invalid={Boolean(fieldErrors.detected_at)}
+            aria-describedby={fieldErrors.detected_at ? "detected-at-error" : undefined}
           />
+          {fieldErrors.detected_at && (
+            <p id="detected-at-error" className="mt-1 text-xs text-red-600">
+              {fieldErrors.detected_at}
+            </p>
+          )}
         </div>
 
         <div>
@@ -157,17 +195,24 @@ export default function NewOutagePage() {
             Description <span className="text-red-500">*</span>
           </label>
           <textarea
-            className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+            className={`w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.description ? "border-red-400" : "border-slate-200"}`}
             rows={3}
             maxLength={2000}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
             placeholder="Describe the outage…"
+            aria-invalid={Boolean(fieldErrors.description)}
+            aria-describedby={fieldErrors.description ? "description-error" : undefined}
             required
           />
           <div className="text-right text-xs text-slate-600 mt-1">
             {form.description.length} / 2000
           </div>
+          {fieldErrors.description && (
+            <p id="description-error" className="mt-1 text-xs text-red-600">
+              {fieldErrors.description}
+            </p>
+          )}
         </div>
 
         <div>
@@ -190,11 +235,18 @@ export default function NewOutagePage() {
             <input
               type="number"
               min={0}
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+              className={`w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.affected_subscribers ? "border-red-400" : "border-slate-200"}`}
               value={form.affected_subscribers}
               onChange={(e) => set("affected_subscribers", e.target.value)}
               placeholder="Optional"
+              aria-invalid={Boolean(fieldErrors.affected_subscribers)}
+              aria-describedby={fieldErrors.affected_subscribers ? "affected-subscribers-error" : undefined}
             />
+            {fieldErrors.affected_subscribers && (
+              <p id="affected-subscribers-error" className="mt-1 text-xs text-red-600">
+                {fieldErrors.affected_subscribers}
+              </p>
+            )}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700">Assigned To</label>
