@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Webhook configuration and event management
 - Advanced outage table filtering and saved presets
 - Outage export functionality (CSV, JSON)
+- CSV and JSON export schema documentation for outages and payments (`docs/EXPORTS.md`)
 - SLA disputes panel for reviewing and managing disputes
 - BroadcastChannel-based cross-tab session synchronization
 - Route guard component for authenticated page protection

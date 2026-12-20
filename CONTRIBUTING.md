@@ -224,6 +224,7 @@ The frontend's service layer (`src/services/`) acts as the **API boundary** betw
 **Key References**:
 - [docs/api-types.md](./docs/api-types.md) - Comprehensive type synchronization strategy and type safety rules
 - [docs/API.md](./docs/API.md) - Complete backend API documentation with request/response schemas
+- [docs/EXPORTS.md](./docs/EXPORTS.md) - CSV and JSON export schemas for outages and payments
 
 #### Type Safety Rules for API Responses
 
