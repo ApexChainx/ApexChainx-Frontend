@@ -6,6 +6,7 @@ import { markSessionExpired } from "@/lib/auth/session-expiry";
 import { getCookie } from "@/lib/csrf";
 import { normalizeApiError } from "@/lib/errors";
 import { getBackoffDelay, parseRetryAfter, shouldRetry } from "@/lib/hermes";
+import { logger } from "@/lib/logger";
 
 const requestCache = new Map<string, Promise<unknown>>();
 
@@ -194,6 +195,54 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+export const CORRELATION_ID_HEADER = "X-Correlation-ID";
+export const CORRELATION_ID_STORAGE_KEY = "noc_correlation_id";
+
+/** Generate a trace ID. Prefers the platform UUID generator. */
+export function createCorrelationId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Issue #1192 — the trace ID for the current session. The response interceptor
+ * adopts a backend supplied ID so client and server logs share one trace;
+ * otherwise the first request generates and stores one.
+ */
+export function getCorrelationId(): string {
+  if (typeof window === "undefined") return "server-side";
+  try {
+    const stored = window.sessionStorage.getItem(CORRELATION_ID_STORAGE_KEY);
+    if (stored) return stored;
+    const id = createCorrelationId();
+    window.sessionStorage.setItem(CORRELATION_ID_STORAGE_KEY, id);
+    return id;
+  } catch {
+    return createCorrelationId();
+  }
+}
+
+/** Adopt a backend correlation ID so later requests and logs reuse it. */
+export function adoptCorrelationId(id: unknown): void {
+  if (typeof id !== "string" || !id || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(CORRELATION_ID_STORAGE_KEY, id);
+  } catch {
+    // Storage may be unavailable (private mode); requests still carry an ID.
+  }
+}
+
+/** Correlation ID attached to a request by the request interceptor. */
+export function correlationIdOfConfig(
+  config: AxiosRequestConfig,
+): string | undefined {
+  const headers = config.headers as Record<string, unknown> | undefined;
+  const header = headers?.[CORRELATION_ID_HEADER] ?? headers?.["x-correlation-id"];
+  return typeof header === "string" ? header : undefined;
+}
+
 // Attach CSRF token and access token to every request. Every authenticated
 // call goes through this pipeline (Issue #293) — including the preferences
 // sync in src/lib/preferences.ts — so CSRF headers, bearer auth, single-
@@ -202,13 +251,10 @@ api.interceptors.request.use((config) => {
   if (config.timeout === undefined) {
     config.timeout = DEFAULT_API_TIMEOUT_MS;
   }
-  const correlationId = typeof window !== "undefined" ? window.sessionStorage.getItem("noc_correlation_id") || (() => {
-    const id = Math.random().toString(36).substring(7);
-    window.sessionStorage.setItem("noc_correlation_id", id);
-    return id;
-  })() : "server-side";
+  // Issue #1192 — forward the session trace ID on every API call.
+  const correlationId = getCorrelationId();
   if (config.headers) {
-    config.headers["X-Correlation-ID"] = correlationId;
+    config.headers[CORRELATION_ID_HEADER] = correlationId;
   }
   const csrfToken = getCookie("apex_csrf");
   if (csrfToken && config.headers) {
@@ -304,7 +350,11 @@ function isDefinitiveAuthFailure(err: unknown): boolean {
 
 // Auto-refresh on 401 with single-flight dedup and circuit breaker + backoff for GET 5xx/429
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // Issue #1192 — adopt the backend ID so client and server logs match.
+    adoptCorrelationId(res.headers?.["x-correlation-id"]);
+    return res;
+  },
   async (err: unknown) => {
     const axiosErr = err as AxiosError;
     const config = axiosErr?.config as InternalAxiosRequestConfig | undefined;
@@ -398,6 +448,21 @@ api.interceptors.response.use(
     ) {
       handleUnauthorized(status);
     }
+
+    // Issue #1192 — keep the backend correlation ID and log it with the
+    // failure so an incident can be traced in the server logs.
+    const responseCorrelationId = axiosErr.response?.headers?.["x-correlation-id"];
+    const correlationId =
+      typeof responseCorrelationId === "string"
+        ? responseCorrelationId
+        : correlationIdOfConfig(config);
+    adoptCorrelationId(correlationId);
+    logger.error("api.request.failed", {
+      path: config.url,
+      method: config.method,
+      status,
+      correlationId,
+    });
 
     return Promise.reject(normalizeApiError(err));
   },
