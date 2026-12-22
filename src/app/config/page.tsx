@@ -120,13 +120,14 @@ export default function SlaConfigPage() {
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">SLA configuration by severity</caption>
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
-                  <th className="border-b p-3 font-medium">Severity</th>
-                  <th className="border-b p-3 font-medium">Threshold (mins)</th>
-                  <th className="border-b p-3 font-medium">Reward Base</th>
-                  <th className="border-b p-3 font-medium">Penalty / Minute</th>
-                  <th className="border-b p-3 text-right font-medium">Action</th>
+                  <th scope="col" className="border-b p-3 font-medium">Severity</th>
+                  <th scope="col" className="border-b p-3 font-medium">Threshold (mins)</th>
+                  <th scope="col" className="border-b p-3 font-medium">Reward Base</th>
+                  <th scope="col" className="border-b p-3 font-medium">Penalty / Minute</th>
+                  <th scope="col" className="border-b p-3 text-right font-medium">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,8 +143,9 @@ export default function SlaConfigPage() {
                     </td>
                     <td className="p-3 text-right">
                       <button
+                        type="button"
                         onClick={() => handleEditClick(config)}
-                        className="rounded px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                        className="rounded px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                       >
                         Edit
                       </button>
@@ -165,13 +167,22 @@ export default function SlaConfigPage() {
 
       {editingConfig ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-lg border bg-background p-6 shadow-lg">
-            <h2 className="mb-4 text-xl font-bold capitalize">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sla-edit-dialog-title"
+            className="w-full max-w-md rounded-lg border bg-background p-6 shadow-lg"
+          >
+            <h2 id="sla-edit-dialog-title" className="mb-4 text-xl font-bold capitalize">
               Edit {editingConfig.severity} SLA
             </h2>
 
             {saveError ? (
-              <div className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+              <div
+                id="sla-config-error"
+                role="alert"
+                className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+              >
                 {saveError}
               </div>
             ) : null}
@@ -188,6 +199,8 @@ export default function SlaConfigPage() {
                   id="sla-threshold-minutes"
                   type="number"
                   value={formData.threshold_minutes}
+                  aria-invalid={saveError ? true : undefined}
+                  aria-describedby={saveError ? "sla-config-error" : undefined}
                   onChange={(event) =>
                     setFormData((current) => ({
                       ...current,
@@ -205,6 +218,8 @@ export default function SlaConfigPage() {
                   id="sla-reward-base"
                   type="number"
                   value={formData.reward_base}
+                  aria-invalid={saveError ? true : undefined}
+                  aria-describedby={saveError ? "sla-config-error" : undefined}
                   onChange={(event) =>
                     setFormData((current) => ({
                       ...current,
@@ -225,6 +240,8 @@ export default function SlaConfigPage() {
                   id="sla-penalty-per-minute"
                   type="number"
                   value={formData.penalty_per_minute}
+                  aria-invalid={saveError ? true : undefined}
+                  aria-describedby={saveError ? "sla-config-error" : undefined}
                   onChange={(event) =>
                     setFormData((current) => ({
                       ...current,
@@ -238,6 +255,7 @@ export default function SlaConfigPage() {
 
             <div className="mt-6 flex justify-end gap-3">
               <button
+                type="button"
                 onClick={handleCancel}
                 disabled={isSaving}
                 className="rounded bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
@@ -245,8 +263,10 @@ export default function SlaConfigPage() {
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSave}
                 disabled={isSaving}
+                aria-busy={isSaving}
                 className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {isSaving ? "Saving..." : "Save Changes"}

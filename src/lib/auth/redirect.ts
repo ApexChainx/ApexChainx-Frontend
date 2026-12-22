@@ -23,6 +23,10 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]|%(?:0[0-9a-f]|1[0-9a-f]|7f)/i;
  */
 const SCHEME_PATTERN = /^(?:javascript|data|vbscript|file|blob|about|mailto):/i;
 
+function isAuthRoute(path: string) {
+  return path.startsWith("/login") || path.startsWith("/register");
+}
+
 export function getSafeDefault() {
   return SAFE_DEFAULT;
 }
@@ -49,14 +53,6 @@ export function isSafeRedirect(path: string) {
   // Backslashes are normalized to "/" by URL parsers for special schemes,
   // so "/\evil.example" would resolve like "//evil.example".
   if (path.includes("\\")) return false;
-    // Prevent protocol-relative external redirects (e.g. "//evil.example.com"):
-    // browsers resolve these against another origin.
-    if (path.startsWith("//")) return false;
-
-    // Prevent auth loops
-    if (path.startsWith("/login") || path.startsWith("/register")) {
-      return false;
-    }
 
   // Reject literal and percent-encoded control characters.
   if (CONTROL_CHARS.test(path)) return false;
@@ -65,7 +61,26 @@ export function isSafeRedirect(path: string) {
   if (SCHEME_PATTERN.test(path)) return false;
 
   // Prevent auth loops.
-  if (path.startsWith("/login") || path.startsWith("/register")) return false;
+  if (isAuthRoute(path)) return false;
+
+  // Inspect a decoded form too so encoded slashes/backslashes or schemes
+  // cannot bypass the structural checks above.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  if (
+    !decoded.startsWith("/") ||
+    decoded.startsWith("//") ||
+    decoded.includes("\\") ||
+    CONTROL_CHARS.test(decoded) ||
+    SCHEME_PATTERN.test(decoded) ||
+    isAuthRoute(decoded)
+  ) {
+    return false;
+  }
 
   // Structural check: the value must resolve to a URL on our own origin.
   try {

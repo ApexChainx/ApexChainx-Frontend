@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth/session-expiry";
 import { useI18n } from "@/i18n/i18n";
 import { useSession } from "@/hooks/useSession";
+import { consumeRedirect } from "@/lib/auth/redirectStorage";
 import {
   checkThrottle,
   noteThrottleFailure,
@@ -312,16 +313,36 @@ export default function LoginForm() {
               disabled={locked}
               onChange={(e) => setTotpCode(e.target.value)}
               placeholder="000 000"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={
+                [
+                  error ? "login-challenge-error" : null,
+                  throttleMessage ? "login-challenge-throttle" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">{error}</p>
+            <p
+              id="login-challenge-error"
+              role="alert"
+              className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600"
+            >
+              {error}
+            </p>
           )}
 
           {throttleMessage && (
-            <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">
+            <p
+              id="login-challenge-throttle"
+              role="status"
+              aria-live="polite"
+              className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700"
+            >
               {throttleMessage}
             </p>
           )}
@@ -352,6 +373,14 @@ export default function LoginForm() {
     );
   }
 
+  const credentialDescribedBy =
+    [
+      error ? "login-error" : null,
+      throttleMessage && loginCooldown === 0 ? "login-throttle" : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
   return (
     <div className="mx-auto max-w-sm space-y-6 p-8 pt-16">
       <div className="space-y-1">
@@ -373,6 +402,8 @@ export default function LoginForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={credentialDescribedBy}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
@@ -388,16 +419,29 @@ export default function LoginForm() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={credentialDescribedBy}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600">{error}</p>
+          <p
+            id="login-error"
+            role="alert"
+            className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-600"
+          >
+            {error}
+          </p>
         )}
 
         {throttleMessage && loginCooldown === 0 && (
-          <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">
+          <p
+            id="login-throttle"
+            role="status"
+            aria-live="polite"
+            className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700"
+          >
             {throttleMessage}
           </p>
         )}
