@@ -8,9 +8,11 @@ import { useQuery } from "@tanstack/react-query";
 import DashboardWidgetError from "@/components/dashboard/DashboardWidgetError";
 import KPICard from "@/components/dashboard/KPICard";
 import MetricErrorBoundary from "@/components/dashboard/MetricErrorBoundary";
-import PenaltiesRewardsChart from "@/components/dashboard/PenaltiesRewardsChart";
-import SLATrendChart from "@/components/dashboard/SLATrendChart";
-import { RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
+import {
+  LazyPenaltiesRewardsChart,
+  LazySLATrendChart,
+} from "@/components/dashboard/lazy-charts";
+import { RouteEmptyState, RouteErrorState, RouteLoadingState } from "@/components/ui/route-state";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
   fetchDashboardKpis,
@@ -20,6 +22,7 @@ import {
   type DashboardKpis,
 } from "@/services/dashboardService";
 import { useDashboardMetrics } from "@/features/dashboard/hooks/useDashboardMetrics";
+import { formatDateTime } from "@/lib/date-time";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { DashboardMetrics, TrendPoint } from "@/types/dashboard";
 
@@ -270,10 +273,39 @@ export default function SLADashboardView() {
     );
   }
 
-  const lastUpdated = primary.dataUpdatedAt || kpis.dataUpdatedAt
-    ? new Date(primary.dataUpdatedAt).toLocaleString()
-    : "Not synced yet";
+  const lastUpdatedAt = primary.dataUpdatedAt || kpis.dataUpdatedAt;
+  const lastUpdated = lastUpdatedAt ? formatDateTime(lastUpdatedAt) : "Not synced yet";
   const cmp = compareModeActive && secondary.data ? secondary.data : null;
+
+  const isFiltered = Boolean(filters.date_from || filters.date_to || filters.severity || filters.site);
+  const hasNoData =
+    metrics != null &&
+    metrics.sla_compliance_percentage === 0 &&
+    metrics.penalties.total === 0 &&
+    metrics.penalties.count === 0 &&
+    metrics.rewards.total === 0 &&
+    metrics.rewards.count === 0 &&
+    metrics.trends.length === 0;
+
+  if (hasNoData) {
+    return (
+      <div className="p-6">
+        <RouteEmptyState
+          title={isFiltered ? "No SLA data for these filters" : "No SLA data yet"}
+          description={
+            isFiltered
+              ? "Try a wider date range, a different severity, or clear the filters to see all available data."
+              : "Create an outage or import historical outages to start seeing SLA compliance, penalties, rewards, and trend charts."
+          }
+          action={
+            isFiltered
+              ? { label: "Clear filters", onClick: () => setFilters({}) }
+              : { label: "Create an outage", onClick: () => router.push("/outages/new") }
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-6">
@@ -396,8 +428,8 @@ export default function SLADashboardView() {
           />
         ) : metrics ? (
           <>
-            <SLATrendChart data={metrics.trends} onPointClick={onTrendClick} />
-            <PenaltiesRewardsChart data={metrics.trends} onPenaltyClick={onPenaltyClick} onRewardClick={onRewardClick} />
+            <LazySLATrendChart data={metrics.trends} onPointClick={onTrendClick} />
+            <LazyPenaltiesRewardsChart data={metrics.trends} onPenaltyClick={onPenaltyClick} onRewardClick={onRewardClick} />
           </>
         ) : null}
       </div>
@@ -406,8 +438,8 @@ export default function SLADashboardView() {
         <div>
           <p className="mb-3 text-sm font-semibold text-gray-500 uppercase tracking-wide">Comparison Window</p>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SLATrendChart data={cmp.trends} />
-            <PenaltiesRewardsChart data={cmp.trends} />
+            <LazySLATrendChart data={cmp.trends} />
+            <LazyPenaltiesRewardsChart data={cmp.trends} />
           </div>
         </div>
       ) : null}

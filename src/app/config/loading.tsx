@@ -6,6 +6,7 @@ export default function Loading() {
     <RouteLoadingState
       title="Loading SLA configuration"
       description="Fetching the latest severity thresholds and payout settings."
+      variant="form"
     />
   );
 }

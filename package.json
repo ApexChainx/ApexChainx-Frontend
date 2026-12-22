@@ -2,11 +2,17 @@
   "name": "apexchainx-frontend",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0",
+    "npm": ">=9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "format": "node scripts/format.mjs",
+    "format:check": "node scripts/format.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -26,9 +32,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "driver.js": "^1.8.0",
-    "install": "^0.13.0",
     "next": "16.1.4",
-    "npm": "^11.17.0",
     "react": "^19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "^3.4.0"

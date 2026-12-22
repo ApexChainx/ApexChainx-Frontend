@@ -6,6 +6,7 @@ export default function Loading() {
     <RouteLoadingState
       title="Loading wallet and account settings"
       description="Checking your connected wallet, session, and readiness state."
+      variant="form"
     />
   );
 }

@@ -7,6 +7,7 @@ export default function Loading() {
     <RouteLoadingState
       title="Loading payments"
       description="Retrieving the latest payout and penalty records."
+      variant="table"
     />
   );
 }

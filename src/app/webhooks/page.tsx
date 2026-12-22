@@ -3,6 +3,7 @@
 /** ApexChain Network Operations Intelligence Platform */
 
 import { useMemo, useState } from "react";
+import { formatDateTime } from "@/lib/date-time";
 import { validateUrl } from "@/lib/validate-url";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,6 +18,7 @@ import WebhookSettings from "@/components/settings/webhook-settings";
 import { slaEventKeys } from "@/lib/query-keys";
 import type { Webhook, WebhookDelivery } from "@/types/webhook";
 import { ConfirmDialog } from "@/components/payments/ConfirmDialog";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const AVAILABLE_EVENTS = ["outage.created", "outage.resolved", "payment.processed", "sla.breached"];
 
@@ -130,7 +132,7 @@ export default function WebhooksPage() {
     },
     onSuccess: () => {
       setRetryingId(null);
-      qc.invalidateQueries({ queryKey: slaEventKeys.webhooks.deliveries(selectedWebhook?.id ?? "") });
+      qc.invalidateQueries({ queryKey: slaEventKeys.webhooks.all });
     },
     onError: (err: Error) => {
       setRetryingId(null);
@@ -276,7 +278,10 @@ export default function WebhooksPage() {
       {isLoading ? (
         <p className="text-sm text-gray-400">Loading webhooks…</p>
       ) : webhooks.length === 0 ? (
-        <p className="text-sm text-gray-400">No webhooks configured yet.</p>
+        <EmptyState
+          title="No webhooks configured yet."
+          description="Create your first webhook to start receiving event notifications."
+        />
       ) : (
         <div className="space-y-3">
           {webhooks.map((wh) => (
@@ -391,11 +396,17 @@ export default function WebhooksPage() {
                   {deliveriesLoading ? (
                     <p className="text-xs text-gray-400">Loading…</p>
                   ) : filteredDeliveries.length === 0 ? (
-                    <p className="text-xs text-gray-400" data-testid="deliveries-empty">
-                      {deliveries.length > 0 && deliveryFilter !== "all"
-                        ? `No ${deliveryFilter} deliveries.`
-                        : "No deliveries yet."}
-                    </p>
+                    <EmptyState
+                      testId="deliveries-empty"
+                      variant={deliveries.length > 0 && deliveryFilter !== "all" ? "no-results" : "empty"}
+                      headingLevel={4}
+                      className="p-4 text-xs"
+                      title={
+                        deliveries.length > 0 && deliveryFilter !== "all"
+                          ? `No ${deliveryFilter} deliveries.`
+                          : "No deliveries yet."
+                      }
+                    />
                   ) : (
                     <>
                       <div className="space-y-2">
@@ -415,7 +426,7 @@ export default function WebhooksPage() {
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-gray-400">
-                                {new Date(d.created_at).toLocaleString()}
+                                {formatDateTime(d.created_at)}
                               </span>
                               {d.status === "failed" && (
                                 <button

@@ -21,16 +21,22 @@ import {
 import { ENDPOINTS } from "@/lib/endpoints";
 import { logger } from "@/lib/logger";
 import { checkLogoutRateLimit } from "@/lib/logout-rate-limit";
+import { saveRedirect } from "@/lib/auth/redirectStorage";
+import { markSessionExpired } from "@/lib/auth/session-expiry";
 import { resetPreferences } from "@/lib/preferences";
 import { clearSessionSnapshot } from "@/lib/session-snapshot";
-
-/**
- * localStorage flag recording that this browser has successfully
- * authenticated at least once. Unlike `wasAuthenticatedRef` it survives hard
- * refreshes, so a first-visit bootstrap failure is never mistaken for a real
- * logout (and never triggers a premature logout broadcast to other tabs).
- */
-const SESSION_FLAG_KEY = "noc_session_seen";
+import {
+    evaluateIdleStatus,
+    SESSION_ACTIVITY_EVENTS,
+    SESSION_IDLE_CHECK_INTERVAL_MS,
+    SESSION_IDLE_TIMEOUT_MS,
+} from "@/lib/session-timeout";
+import {
+    clearSessionStorage,
+    hasSessionFlag,
+    markSessionSeen,
+    sweepLegacyTokenStorage,
+} from "@/lib/session-storage";
 
 /** Bootstrap retry policy for transient (non-auth) failures. */
 const MAX_BOOTSTRAP_ATTEMPTS = 3;
@@ -107,45 +113,6 @@ function isBrowser() {
   return typeof window !== "undefined";
 }
 
-function getSessionFlagKey(userId: string): string {
-  return `${SESSION_FLAG_KEY}:${encodeURIComponent(userId)}`;
-}
-
-function hasSessionFlag(): boolean {
-  if (!isBrowser()) return false;
-  try {
-    if (window.localStorage.getItem(SESSION_FLAG_KEY) === "1") return true;
-    return Object.keys(window.localStorage).some((key) =>
-      key.startsWith(`${SESSION_FLAG_KEY}:`),
-    );
-  } catch {
-    return false;
-  }
-}
-
-function setSessionFlag(userId: string): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(getSessionFlagKey(userId), "1");
-  } catch {
-    // Storage may be unavailable (e.g. private browsing) — non-fatal.
-  }
-}
-
-function clearSessionFlag(): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.removeItem(SESSION_FLAG_KEY);
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith(`${SESSION_FLAG_KEY}:`)) {
-        window.localStorage.removeItem(key);
-      }
-    }
-  } catch {
-    // Storage may be unavailable (e.g. private browsing) — non-fatal.
-  }
-}
-
 export function SessionProvider({
   children,
 }: {
@@ -161,6 +128,14 @@ export function SessionProvider({
   const [bootstrapNotice, setBootstrapNotice] = useState<string | null>(null);
   const [bootstrapTerminal, setBootstrapTerminal] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
+
+  // Issue #1172 — idle-session warning + expiry marker.
+  const [idleWarning, setIdleWarning] = useState(false);
+  const [idleRemainingMs, setIdleRemainingMs] = useState(SESSION_IDLE_TIMEOUT_MS);
+  const lastActivityRef = useRef(0);
+  const idleWarningRef = useRef(false);
+  const staySignedInRef = useRef<HTMLButtonElement | null>(null);
+  const clearingSessionRef = useRef(false);
 
   const syncRef =
     useRef<SessionSync | null>(null);
@@ -195,8 +170,14 @@ export function SessionProvider({
   const setAuthenticated = useCallback(
     (sessionUser: SessionUser | null) => {
       wasAuthenticatedRef.current = true;
+      lastActivityRef.current = Date.now();
+      idleWarningRef.current = false;
+      setIdleWarning(false);
+      setIdleRemainingMs(SESSION_IDLE_TIMEOUT_MS);
       if (sessionUser) {
-        setSessionFlag(sessionUser.id);
+        // Issue #1164 — persist only the non-sensitive "session seen" marker;
+        // tokens stay in memory and user ids never enter Web Storage keys.
+        markSessionSeen();
         userRef.current = sessionUser;
       } else {
         userRef.current = null;
@@ -228,35 +209,56 @@ export function SessionProvider({
   }
 
   const clearSession = useCallback(async () => {
-    clearTokens();
-    setUser(null);
-    setState("unauthenticated");
-    // Issue #526 — a definitive logout is not a slow-connection state.
-    setBootstrapNotice(null);
-    setBootstrapTerminal(false);
-    broadcastLogout();
-    clearSessionFlag();
+    // clearTokens() dispatches `auth:logout`, whose listener calls back into
+    // clearSession. Guard against this re-entrant cascade (and duplicate
+    // cache wipes) while still allowing the outer call to finish.
+    if (clearingSessionRef.current) return;
+    clearingSessionRef.current = true;
 
-    // Issue #413 — resetPreferences previously had zero callers, so a
-    // signed-out user's in-memory preferences, the
-    // `apexchain_user_preferences` localStorage entry, and the hydration
-    // flag all survived logout. On a shared/kiosk browser the next operator
-    // to sign in would inherit the previous user's table density, column
-    // visibility, and filter presets — a cross-user information leak.
-    // clearSession is the single choke point for every logout path (user-
-    // initiated logout, a definitive 401/403 during bootstrap or refresh,
-    // the `auth:logout` window event, and cross-tab/session-revoked
-    // broadcasts), so resetting preferences here covers all of them
-    // uniformly. resetPreferences() clears the whole store; the codebase
-    // does not currently declare any preference as device-level (the
-    // "theme" setting on the settings page is stored under its own
-    // `theme` localStorage key, entirely outside UserPreferences/
-    // apexchain_user_preferences, so it is already excluded and is
-    // untouched by this reset).
-    resetPreferences();
+    try {
+      clearTokens();
+      setUser(null);
+      setState("unauthenticated");
+      // Issue #526 — a definitive logout is not a slow-connection state.
+      setBootstrapNotice(null);
+      setBootstrapTerminal(false);
+      idleWarningRef.current = false;
+      setIdleWarning(false);
+      broadcastLogout();
+      // Issue #1164 — clear the session marker and sweep any legacy token
+      // entries from localStorage/sessionStorage without touching preferences.
+      clearSessionStorage();
 
-    // Issue #559 — Clear all cache surfaces (IndexedDB, React Query, mutation queue, SW)
-    await clearSessionSnapshot();
+      // Issue #413 — resetPreferences previously had zero callers, so a
+      // signed-out user's in-memory preferences, the
+      // `apexchain_user_preferences` localStorage entry, and the hydration
+      // flag all survived logout. On a shared/kiosk browser the next operator
+      // to sign in would inherit the previous user's table density, column
+      // visibility, and filter presets — a cross-user information leak.
+      // clearSession is the single choke point for every logout path (user-
+      // initiated logout, a definitive 401/403 during bootstrap or refresh,
+      // the `auth:logout` window event, and cross-tab/session-revoked
+      // broadcasts), so resetting preferences here covers all of them
+      // uniformly. resetPreferences() clears the whole store; the codebase
+      // does not currently declare any preference as device-level (the
+      // "theme" setting on the settings page is stored under its own
+      // `theme` localStorage key, entirely outside UserPreferences/
+      // apexchain_user_preferences, so it is already excluded and is
+      // untouched by this reset).
+      resetPreferences();
+
+      // Issue #559 — Clear all cache surfaces (IndexedDB, React Query, mutation queue, SW)
+      await clearSessionSnapshot();
+    } finally {
+      clearingSessionRef.current = false;
+    }
+  }, []);
+
+  const staySignedIn = useCallback(() => {
+    lastActivityRef.current = Date.now();
+    idleWarningRef.current = false;
+    setIdleWarning(false);
+    setIdleRemainingMs(SESSION_IDLE_TIMEOUT_MS);
   }, []);
 
   /**
@@ -369,6 +371,77 @@ export function SessionProvider({
       heartbeatRef.current = null;
     };
   }, [state]);
+
+  /**
+   * -------------------------
+   * Idle timeout / re-authentication warning (Issue #1172)
+   * -------------------------
+   */
+
+  useEffect(() => {
+    if (state !== "authenticated" || !isBrowser()) return;
+
+    lastActivityRef.current = Date.now();
+    let expired = false;
+
+    const markActive = () => {
+      lastActivityRef.current = Date.now();
+      if (idleWarningRef.current) {
+        idleWarningRef.current = false;
+        setIdleWarning(false);
+      }
+    };
+
+    const checkIdle = () => {
+      if (expired || !mountedRef.current) return;
+
+      const status = evaluateIdleStatus(lastActivityRef.current, Date.now());
+      setIdleRemainingMs(status.remainingMs);
+
+      if (status.expired) {
+        expired = true;
+        idleWarningRef.current = false;
+        setIdleWarning(false);
+        if (!window.location.pathname.startsWith("/login")) {
+          try {
+            saveRedirect(
+              `${window.location.pathname}${window.location.search}${window.location.hash}`,
+            );
+          } catch {
+            // Storage may be unavailable; still expire the session.
+          }
+        }
+        markSessionExpired("idle_timeout");
+        void clearSession();
+        return;
+      }
+
+      if (status.shouldWarn !== idleWarningRef.current) {
+        idleWarningRef.current = status.shouldWarn;
+        setIdleWarning(status.shouldWarn);
+      }
+    };
+
+    for (const eventName of SESSION_ACTIVITY_EVENTS) {
+      window.addEventListener(eventName, markActive, { passive: true });
+    }
+    const interval = window.setInterval(checkIdle, SESSION_IDLE_CHECK_INTERVAL_MS);
+
+    return () => {
+      for (const eventName of SESSION_ACTIVITY_EVENTS) {
+        window.removeEventListener(eventName, markActive);
+      }
+      window.clearInterval(interval);
+    };
+  }, [state, clearSession]);
+
+  // Move focus into the warning dialog so keyboard/screen-reader operators can
+  // extend the session without hunting for the button behind the overlay.
+  useEffect(() => {
+    if (idleWarning) {
+      staySignedInRef.current?.focus();
+    }
+  }, [idleWarning]);
 
   /**
    * -------------------------
@@ -557,6 +630,11 @@ export function SessionProvider({
     }
 
     async function bootstrapSession() {
+      // Issue #1164 — remove any legacy Web Storage token entries left by
+      // older releases before probing the cookie-backed session. Tokens are
+      // memory-only; Web Storage holds at most the non-sensitive seen marker.
+      sweepLegacyTokenStorage();
+
       const hasReadableToken = !!getAccessToken();
       const sessionSeen = hasSessionFlag();
 
@@ -667,6 +745,8 @@ export function SessionProvider({
       refreshToken: string,
       sessionUser: SessionUser
     ) => {
+      // Issue #1164 — setTokens() stores credentials in memory only; the
+      // authenticated state below persists just the non-sensitive seen flag.
       setTokens(accessToken, refreshToken);
 
       setAuthenticated(sessionUser);
@@ -788,6 +868,50 @@ export function SessionProvider({
             >
               Refresh page
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Issue #1172 — idle warning dialog with the remaining countdown. */}
+      {idleWarning && state === "authenticated" && !bootstrapTerminal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Session expiring soon"
+            aria-describedby="session-idle-warning-description"
+            className="w-full max-w-sm rounded-xl border border-amber-200 bg-white p-6 shadow-xl"
+          >
+            <h2 className="text-lg font-semibold text-gray-900">
+              Still there?
+            </h2>
+            <p
+              id="session-idle-warning-description"
+              className="mt-2 text-sm text-gray-600"
+            >
+              Your session will expire in{" "}
+              {Math.max(1, Math.ceil(idleRemainingMs / 1_000))} seconds due to
+              inactivity. Stay signed in to keep working.
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                ref={staySignedInRef}
+                type="button"
+                onClick={staySignedIn}
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                Stay signed in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void logout();
+                }}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
+              >
+                Sign out now
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -22,6 +22,7 @@ import {
 import { ToastProvider } from "@/components/ui/toast";
 import { I18nProvider } from "@/i18n/i18n";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";
+import { WebVitalsReporter } from "@/components/performance/web-vitals";
 import { env } from "@/lib/config/env";
 import "@/lib/register-sw";
 import { ReactQueryProvider } from "@/providers/react-query";
@@ -123,34 +124,26 @@ interface RootLayoutProps {
   children: ReactNode;
 }
 
-// The backend may live on a different origin in development, so allow
-// `connect-src` to reach it while keeping everything else locked down.
-const apiOrigin = env.API_BASE_URL.startsWith("http")
-  ? new URL(env.API_BASE_URL).origin
-  : null;
+// Issue #1155 — keep the bypass link translated without pulling the client
+// i18n provider into the server layout.
+const skipToContentLabels: Record<string, string> = {
+  en: "Skip to content",
+  es: "Saltar al contenido",
+  pt: "Pular para o conteúdo",
+};
 
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
+export default async function RootLayout({ children }: RootLayoutProps) {
+  const locale = await getLocaleFromCookie();
+  const skipToContentLabel =
+    skipToContentLabels[locale] ?? skipToContentLabels.en;
 
-export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html>
+    <html lang={locale}>
       <head>
-        <meta
-          httpEquiv="Content-Security-Policy"
-          content={contentSecurityPolicy}
-        />
-        // See docs/safe-rendering.md for DOMPurify guidance – this block uses static theme data only.
-<script
+        {/* Issue #1168 — the Content-Security-Policy is served as an HTTP
+            header from next.config.mjs so directives such as frame-ancestors
+            are actually enforced. */}
+        <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -176,12 +169,16 @@ export default function RootLayout({ children }: RootLayoutProps) {
           independently of the page (#824), and the footer is pushed to the
           bottom of short pages. */}
       <body className="flex min-h-screen flex-col">
+        {/* Issue #1155 — first focusable element in the document, letting
+            keyboard users bypass the navigation and sidebar. `main` is given
+            tabIndex={-1} below so the fragment target can receive focus. */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:bg-white focus:text-blue-600"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-blue-700 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:bg-slate-900 dark:focus:text-blue-300"
         >
-          Skip to content
+          {skipToContentLabel}
         </a>
+        <WebVitalsReporter />
         <ReactQueryProvider>
           <SessionProvider>
             <ToastProvider>
@@ -193,7 +190,12 @@ export default function RootLayout({ children }: RootLayoutProps) {
                     <SidebarErrorBoundary>
                       <Sidebar />
                     </SidebarErrorBoundary>
-                    <main id="main-content" role="main" className="min-w-0 flex-1">
+                    <main
+                      id="main-content"
+                      role="main"
+                      tabIndex={-1}
+                      className="min-w-0 flex-1"
+                    >
                       {children}
                     </main>
                   </div>

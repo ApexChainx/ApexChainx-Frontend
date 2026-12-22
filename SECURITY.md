@@ -45,6 +45,19 @@ If you discover a security vulnerability in ApexChain Frontend, please report it
 
 ## Security Architecture
 
+### Content Security Policy
+
+Responses set a baseline Content Security Policy as an HTTP header from
+`next.config.mjs` (not a `<meta>` tag, so `frame-ancestors` is enforced).
+Required exceptions and verification steps are documented in
+[docs/content-security-policy.md](docs/content-security-policy.md).
+
+### Third-Party Scripts and Dependencies
+
+The dependency and third-party-script audit, including removed unused packages
+and verification commands, lives in
+[docs/dependency-audit.md](docs/dependency-audit.md).
+
 ### Authentication
 - JWT-based authentication with refresh tokens
 - Tokens stored in httpOnly cookies where possible
@@ -73,7 +86,12 @@ If you discover a security vulnerability in ApexChain Frontend, please report it
 
 ## Dependency Security
 
-To check for known vulnerabilities:
+The `dependency-audit` workflow runs `npm audit` on a weekly schedule, on manual
+dispatch, and on dependency-changing pull requests. High and critical findings
+fail the workflow. See [docs/dependency-audit-triage.md](docs/dependency-audit-triage.md)
+for the triage and exception process.
+
+To check for known vulnerabilities locally:
 
 ```bash
 npm audit

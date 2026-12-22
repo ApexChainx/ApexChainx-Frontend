@@ -1,9 +1,12 @@
 /** ApexChain - Network Operations Intelligence Platform */
 import { env } from "@/lib/config/env";
 import axios, { type AxiosError, type AxiosRequestConfig, type AxiosRequestHeaders, type InternalAxiosRequestConfig, type AxiosHeaderValue } from "axios";
+import { saveRedirect } from "@/lib/auth/redirectStorage";
+import { markSessionExpired } from "@/lib/auth/session-expiry";
 import { getCookie } from "@/lib/csrf";
 import { normalizeApiError } from "@/lib/errors";
 import { getBackoffDelay, parseRetryAfter, shouldRetry } from "@/lib/hermes";
+import { logger } from "@/lib/logger";
 
 const requestCache = new Map<string, Promise<unknown>>();
 
@@ -65,11 +68,18 @@ export function setTokens(access: string, refresh: string): void {
   memoryRefreshToken = refresh;
 }
 
+let dispatchingLogout = false;
+
 export function clearTokens(): void {
   memoryAccessToken = null;
   memoryRefreshToken = null;
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("auth:logout"));
+  if (typeof window !== "undefined" && !dispatchingLogout) {
+    dispatchingLogout = true;
+    try {
+      window.dispatchEvent(new Event("auth:logout"));
+    } finally {
+      dispatchingLogout = false;
+    }
   }
   // Issue #294: sweep any legacy readable-token cookies left by earlier
   // versions so old sessions cannot linger and mask a valid httpOnly one.
@@ -78,6 +88,62 @@ export function clearTokens(): void {
       document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
     }
   }
+}
+
+/**
+ * Issue #1158 — endpoints whose own 401/403 response is part of the auth flow
+ * (login, registration, session probe, logout, 2FA) must not trigger the
+ * global "session expired → redirect to /login" handler. Otherwise a wrong
+ * password or a no-session bootstrap would cause a redirect loop.
+ */
+function isAuthFlowEndpoint(config: AxiosRequestConfig): boolean {
+  const url = `${config.baseURL ?? ""}${config.url ?? ""}`.toLowerCase();
+  return [
+    "/auth/login",
+    "/auth/register",
+    "/auth/session",
+    "/auth/logout",
+    "/auth/2fa",
+  ].some((endpoint) => url.includes(endpoint));
+}
+
+function shouldHandleUnauthorized(config: AxiosRequestConfig): boolean {
+  if (config.skipAuth) return false;
+  return !isAuthFlowEndpoint(config);
+}
+
+let unauthorizedRedirectInFlight = false;
+
+/**
+ * Single choke-point for 401/403 responses outside the login flow:
+ * - clear in-memory credentials and notify SessionProvider,
+ * - remember the current path so login can return the operator there,
+ * - record why the session ended for the login notice,
+ * - redirect once to /login?reason=… .
+ */
+export function handleUnauthorized(status: number): void {
+  clearTokens();
+
+  if (typeof window === "undefined") return;
+
+  const pathname = window.location.pathname;
+  if (pathname.startsWith("/login") || pathname.startsWith("/register")) {
+    return;
+  }
+
+  const reason = status === 403 ? "forbidden" : "session_expired";
+  markSessionExpired(reason);
+
+  if (unauthorizedRedirectInFlight) return;
+  unauthorizedRedirectInFlight = true;
+
+  try {
+    saveRedirect(`${pathname}${window.location.search}${window.location.hash}`);
+  } catch {
+    // Storage may be unavailable; still redirect to the login screen.
+  }
+
+  window.location.href = `/login?reason=${reason}`;
 }
 
 export class CircuitBreaker {
@@ -118,14 +184,64 @@ export const refreshBreaker = new CircuitBreaker();
 /** Readable-token cookies written by pre-#294 versions of setTokens(). */
 export const LEGACY_COOKIE_KEYS = ["noc_access_token", "noc_refresh_token"];
 
+export const DEFAULT_API_TIMEOUT_MS = 15_000;
+
 export const api = axios.create({
   baseURL: env.API_BASE_URL,
-  timeout: 15_000,
+  timeout: DEFAULT_API_TIMEOUT_MS,
   headers: {
     "Content-Type": "application/json",
   },
   withCredentials: true,
 });
+
+export const CORRELATION_ID_HEADER = "X-Correlation-ID";
+export const CORRELATION_ID_STORAGE_KEY = "noc_correlation_id";
+
+/** Generate a trace ID. Prefers the platform UUID generator. */
+export function createCorrelationId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Issue #1192 — the trace ID for the current session. The response interceptor
+ * adopts a backend supplied ID so client and server logs share one trace;
+ * otherwise the first request generates and stores one.
+ */
+export function getCorrelationId(): string {
+  if (typeof window === "undefined") return "server-side";
+  try {
+    const stored = window.sessionStorage.getItem(CORRELATION_ID_STORAGE_KEY);
+    if (stored) return stored;
+    const id = createCorrelationId();
+    window.sessionStorage.setItem(CORRELATION_ID_STORAGE_KEY, id);
+    return id;
+  } catch {
+    return createCorrelationId();
+  }
+}
+
+/** Adopt a backend correlation ID so later requests and logs reuse it. */
+export function adoptCorrelationId(id: unknown): void {
+  if (typeof id !== "string" || !id || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(CORRELATION_ID_STORAGE_KEY, id);
+  } catch {
+    // Storage may be unavailable (private mode); requests still carry an ID.
+  }
+}
+
+/** Correlation ID attached to a request by the request interceptor. */
+export function correlationIdOfConfig(
+  config: AxiosRequestConfig,
+): string | undefined {
+  const headers = config.headers as Record<string, unknown> | undefined;
+  const header = headers?.[CORRELATION_ID_HEADER] ?? headers?.["x-correlation-id"];
+  return typeof header === "string" ? header : undefined;
+}
 
 // Attach CSRF token and access token to every request. Every authenticated
 // call goes through this pipeline (Issue #293) — including the preferences
@@ -133,15 +249,12 @@ export const api = axios.create({
 // flight refresh and timeouts behave identically for all of them.
 api.interceptors.request.use((config) => {
   if (config.timeout === undefined) {
-    config.timeout = 15000;
+    config.timeout = DEFAULT_API_TIMEOUT_MS;
   }
-  const correlationId = typeof window !== "undefined" ? window.sessionStorage.getItem("noc_correlation_id") || (() => {
-    const id = Math.random().toString(36).substring(7);
-    window.sessionStorage.setItem("noc_correlation_id", id);
-    return id;
-  })() : "server-side";
+  // Issue #1192 — forward the session trace ID on every API call.
+  const correlationId = getCorrelationId();
   if (config.headers) {
-    config.headers["X-Correlation-ID"] = correlationId;
+    config.headers[CORRELATION_ID_HEADER] = correlationId;
   }
   const csrfToken = getCookie("apex_csrf");
   if (csrfToken && config.headers) {
@@ -182,8 +295,9 @@ async function doRefresh(): Promise<string> {
     env.API_REFRESH_URL,
     { refresh_token: refreshToken },
     // Send cookies so the backend can also validate the httpOnly refresh
-    // cookie when the token itself is not readable from JS.
-    { withCredentials: true },
+    // cookie when the token itself is not readable from JS. Apply the same
+    // timeout as normal API calls so a stalled refresh cannot hang the flow.
+    { withCredentials: true, timeout: DEFAULT_API_TIMEOUT_MS },
   );
 
   const newAccess = res.data.access_token ?? null;
@@ -236,7 +350,11 @@ function isDefinitiveAuthFailure(err: unknown): boolean {
 
 // Auto-refresh on 401 with single-flight dedup and circuit breaker + backoff for GET 5xx/429
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // Issue #1192 — adopt the backend ID so client and server logs match.
+    adoptCorrelationId(res.headers?.["x-correlation-id"]);
+    return res;
+  },
   async (err: unknown) => {
     const axiosErr = err as AxiosError;
     const config = axiosErr?.config as InternalAxiosRequestConfig | undefined;
@@ -249,11 +367,18 @@ api.interceptors.response.use(
     if (config.signal?.aborted) {
       return Promise.reject(new DOMException("Aborted", "AbortError"));
     }
-    // Any method may recover through the refresh flow (Issue #293: an
+    // Any non-auth method may recover through the refresh flow (Issue #293: an
     // authenticated preferences PUT must refresh and retry, not just GETs).
-    if (axiosErr.response?.status === 401 && !retried.has(config)) {
+    // Auth-flow endpoints keep their own 401/403 semantics (e.g. wrong
+    // password on /auth/login must not trigger a refresh or redirect loop).
+    if (
+      axiosErr.response?.status === 401 &&
+      !retried.has(config) &&
+      !config.skipAuth &&
+      !isAuthFlowEndpoint(config)
+    ) {
       if (refreshBreaker.getState() === "OPEN") {
-        clearTokens();
+        handleUnauthorized(401);
         return Promise.reject(
           normalizeApiError({
             response: {
@@ -280,14 +405,11 @@ api.interceptors.response.use(
           config.headers = headers;
           return api.request(config);
         }
-        clearTokens();
+        handleUnauthorized(401);
         return Promise.reject(new Error("Session expired. Please sign in again."));
       } catch (refreshErr) {
         if (isDefinitiveAuthFailure(refreshErr)) {
-          clearTokens();
-          if (typeof window !== "undefined") {
-            window.location.href = "/login";
-          }
+          handleUnauthorized(401);
           return Promise.reject(new Error("Session expired. Please sign in again."));
         }
         // Transient failure — keep tokens/cookies intact so the session can
@@ -315,6 +437,32 @@ api.interceptors.response.use(
       await new Promise((resolve) => setTimeout(resolve, delay));
       return api.request(config);
     }
+
+    // 3. Global 401/403 handling (Issue #1158) — a second 401 after the
+    //    refresh retry, or any 403 from a non-auth endpoint, means the
+    //    session can no longer perform the requested operation.
+    const status = axiosErr.response?.status;
+    if (
+      (status === 401 || status === 403) &&
+      shouldHandleUnauthorized(config)
+    ) {
+      handleUnauthorized(status);
+    }
+
+    // Issue #1192 — keep the backend correlation ID and log it with the
+    // failure so an incident can be traced in the server logs.
+    const responseCorrelationId = axiosErr.response?.headers?.["x-correlation-id"];
+    const correlationId =
+      typeof responseCorrelationId === "string"
+        ? responseCorrelationId
+        : correlationIdOfConfig(config);
+    adoptCorrelationId(correlationId);
+    logger.error("api.request.failed", {
+      path: config.url,
+      method: config.method,
+      status,
+      correlationId,
+    });
 
     return Promise.reject(normalizeApiError(err));
   },

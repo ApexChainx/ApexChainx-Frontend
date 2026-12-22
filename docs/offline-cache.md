@@ -11,6 +11,7 @@ instead of re-litigated per PR.
 
 - [The four cache surfaces](#the-four-cache-surfaces)
 - [Hydration rules](#hydration-rules)
+- [Offline mutation queue](#offline-mutation-queue)
 - [Purge points — what actually happens today](#purge-points--what-actually-happens-today)
 - [Known gaps](#known-gaps)
 
@@ -136,6 +137,41 @@ On every **successful** network fetch (`queryFn` in the same hook), the fresh
 Note the write happens before the query result is returned, so there is a
 narrow window (tracked in issue #391) where `setQueryData` from a stale
 hydration can race the very fetch that's supposed to supersede it.
+
+## Offline mutation queue
+
+Reads are cached by `persistedCache`, React Query, and the service worker. Writes
+made while offline are held separately by `src/lib/mutation-queue.ts`.
+
+### What is queued
+
+Each queued write stores an `idempotencyKey`, `type`, `payload`, `timestamp`,
+and `retries` count. Entries are persisted in IndexedDB under the
+`mutation-queue` key with no TTL so a pending write survives a reload.
+
+### Replay flow
+
+1. A caller registers an executor with `registerMutationExecutor(type, fn)`.
+2. An offline write calls `mutationQueue.enqueue({ type, idempotencyKey, payload })`.
+3. The queue replays oldest-first on `init()` and on the browser `online` event.
+4. Successful entries are removed. Failed entries stay in the queue and are
+   retried later, up to `MAX_RETRIES` (5), after which they are dropped and an
+   error is logged.
+5. Calling `enqueue` again with the same `idempotencyKey` replaces the older
+   payload, so repeated offline edits keep only the latest value.
+
+### Current limits and rules
+
+- Replay does not run in parallel; `state.isReplaying` prevents overlapping
+  drains.
+- Entries without a registered executor stay queued so registration order does
+  not lose data.
+- A mutation that exhausts retries is dropped rather than blocking the rest of
+  the queue. Callers that need permanent failure handling must surface that
+  error separately.
+- The queue is shared by browser profile, not by user. Clear it with
+  `mutationQueue.clear()` when a session changes, and keep payloads small and
+  idempotent on the server.
 
 ## Purge points — what actually happens today
 

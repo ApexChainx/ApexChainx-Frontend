@@ -200,6 +200,7 @@ function SidebarRoot({ defaultOpen = false, links: destinationLinks = NAV_LINKS 
 
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const drawerRef = useRef<HTMLDivElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   const drawerId = useId();
 
   const close = useCallback(() => setIsOpen(false), []);
@@ -240,6 +241,7 @@ function SidebarRoot({ defaultOpen = false, links: destinationLinks = NAV_LINKS 
   const isTrapActive = !isDesktop && isOpen;
   useFocusTrap(drawerRef, isTrapActive, close, {
     initialFocus: "[data-sidebar-close]",
+    returnFocusRef: toggleRef,
   });
 
   // `useFocusTrap` already handles Escape while it is active; this covers the
@@ -274,6 +276,7 @@ function SidebarRoot({ defaultOpen = false, links: destinationLinks = NAV_LINKS 
       onClose={close}
       drawerId={drawerId}
       drawerRef={drawerRef}
+      toggleRef={toggleRef}
     />
   );
 }
@@ -296,6 +299,7 @@ interface SidebarViewProps {
   onClose: () => void;
   drawerId: string;
   drawerRef: RefObject<HTMLDivElement | null>;
+  toggleRef: RefObject<HTMLButtonElement | null>;
 }
 
 const SidebarView = memo(function SidebarView({
@@ -316,6 +320,7 @@ const SidebarView = memo(function SidebarView({
   onClose,
   drawerId,
   drawerRef,
+  toggleRef,
 }: Readonly<SidebarViewProps>): ReactElement {
   const { t } = useI18n();
 
@@ -380,6 +385,7 @@ const SidebarView = memo(function SidebarView({
   return (
     <>
       <button
+        ref={toggleRef}
         type="button"
         onClick={onToggleDrawer}
         aria-expanded={isOpen}

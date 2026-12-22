@@ -8,8 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/ui/empty-state";
 import { flagDispute, getDisputes, resolveDispute } from "@/services/sla";
+import { formatDateTime } from "@/lib/date-time";
 import { slaEventKeys } from "@/lib/query-keys";
+import { sanitizeText } from "@/features/sla-operations/utils/sanitize";
 import type { DisputeStatus, SLADispute } from "@/types/sla";
 
 const PAGE_SIZE = 5;
@@ -121,7 +124,7 @@ export function SLADisputesPanel({
     mutationFn: async () =>
       flagDispute({
         outage_id: outageId,
-        reason: reason.trim(),
+        reason: sanitizeText(reason, { maxLength: 300 }),
       }),
 
     onSuccess: async () => {
@@ -150,7 +153,7 @@ export function SLADisputesPanel({
     dispute: SLADispute,
     action: "resolve" | "reject"
   ) => {
-    const note = noteInputs[dispute.id]?.trim();
+    const note = sanitizeText(noteInputs[dispute.id] ?? "", { maxLength: 200 });
 
     resolveMutation.mutate({
       disputeId: dispute.id,
@@ -296,16 +299,11 @@ export function SLADisputesPanel({
 
         {/* Empty state */}
         {!isLoading && !isError && disputes.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center">
-            <p className="text-sm font-medium text-slate-700">
-              No disputes found
-            </p>
-
-            <p className="mt-1 text-xs text-slate-600">
-              There are currently no disputes matching this
-              filter.
-            </p>
-          </div>
+          <EmptyState
+            variant="no-results"
+            title="No disputes found"
+            description="There are currently no disputes matching this filter."
+          />
         ) : null}
 
         {/* Disputes */}
@@ -338,15 +336,13 @@ export function SLADisputesPanel({
                     </div>
 
                     <span className="text-xs text-slate-600">
-                      {new Date(
-                        dispute.created_at
-                      ).toLocaleString()}
+                      {formatDateTime(dispute.created_at)}
                     </span>
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-3">
                     <p className="text-sm leading-relaxed text-slate-700">
-                      {dispute.reason}
+                      {sanitizeText(dispute.reason, { preserveLineBreaks: true })}
                     </p>
                   </div>
 
@@ -357,7 +353,7 @@ export function SLADisputesPanel({
                       </p>
 
                       <p className="mt-1 text-sm text-slate-700">
-                        {dispute.resolution_note}
+                        {sanitizeText(dispute.resolution_note, { preserveLineBreaks: true })}
                       </p>
                     </div>
                   ) : null}

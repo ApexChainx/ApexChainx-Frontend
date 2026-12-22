@@ -17,12 +17,15 @@
     "config": "Configuração",
     "webhooks": "Webhooks",
     "bulkImport": "Importação em massa",
-    "language": "Idioma"
+    "language": "Idioma",
+    "skipToContent": "Pular para o conteúdo"
   },
   "navigation": {
     "home": "Início",
     "settings": "Configurações",
-    "systemHealth": "Saúde do sistema"
+    "systemHealth": "Saúde do sistema",
+    "primary": "Principal",
+    "secondary": "Secundária"
   },
   "auth": {
     "login": "Entrar",

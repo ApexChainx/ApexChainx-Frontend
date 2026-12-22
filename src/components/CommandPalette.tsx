@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type CommandAction = {
   id: string;
@@ -224,12 +225,12 @@ export default function CommandPalette() {
             </div>
 
             {filteredActions.length === 0 ? (
-              <div
-                id="command-palette-empty"
-                role="status"
-                className="max-h-80 overflow-y-auto p-2 px-3 py-4 text-sm text-slate-600"
-              >
-                No commands found.
+              <div id="command-palette-empty" className="max-h-80 overflow-y-auto">
+                <EmptyState
+                  title="No commands found."
+                  headingLevel={3}
+                  className="border-0 bg-transparent p-4"
+                />
               </div>
             ) : (
               <div
