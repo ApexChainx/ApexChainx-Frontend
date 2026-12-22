@@ -8,6 +8,7 @@ If you need help with ApexChain Frontend, here are your options:
 - **README.md** - Project overview, setup, and architecture
 - **docs/API.md** - Complete API documentation
 - **docs/STELLAR_INTEGRATION.md** - Stellar blockchain integration guide
+- **docs/EXPORTS.md** - CSV and JSON export schemas for outages and payments
 - **docs/CODEX_CONTEXT.md** - Development context and architecture
 - **CONTRIBUTING.md** - Contribution guidelines
 
